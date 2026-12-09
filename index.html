@@ -1,772 +1,464 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f172a" />
-  <title>Scan to Excel Mobile</title>
+  <meta charset="UTF-8">
+  <!-- ล็อกการซูมหน้าจอ เพื่อให้แอปทำงานเหมือน Native App บนมือถือ -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Scan to Excel - 6 Steps Wizard</title>
+  
+  <!-- โหลดไลบรารีที่จำเป็นผ่าน CDN -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
   <style>
+    /* ตั้งค่าตัวแปรสีและฟอนต์ */
     :root {
-      --bg: #f1f5f9;
-      --surface: #ffffff;
-      --primary: #2563eb;
-      --success: #16a34a;
-      --warning: #d97706;
-      --danger: #dc2626;
+      --bg: #f8fafc;
       --text: #0f172a;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --radius: 14px;
+      --card: #ffffff;
+      
+      /* สีปุ่มตามที่กำหนด */
+      --btn-start: #15803d; /* สีเขียวเข้ม */
+      --btn-next: #1d4ed8;  /* สีน้ำเงิน */
+      --btn-rescan: #ea580c; /* สีส้ม */
+      --btn-finish: #9f1239; /* สีแดง/ม่วงเข้ม */
+      --btn-back: #64748b;   /* สีเทา */
+      
+      /* สีป้ายสถานะ */
+      --status-wait: #fef08a; /* เหลืองอ่อน */
+      --status-wait-text: #854d0e;
+      --status-success: #22c55e; /* เขียวสด */
+      --status-success-text: #ffffff;
     }
 
-    * {
-      box-sizing: border-box;
-      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-      -webkit-tap-highlight-color: transparent;
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; padding: 0; background-color: var(--bg); color: var(--text); padding-bottom: 100px; }
+
+    /* โครงสร้างหน้าจอ (Wizard Steps) */
+    .step-container { display: none; padding: 16px; max-width: 800px; margin: 0 auto; animation: fadeIn 0.3s ease; }
+    .step-container.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    h1, h2, h3 { margin-top: 0; text-align: center; }
+    
+    /* สไตล์ปุ่มกดขนาดใหญ่ (Touch-Friendly) */
+    button {
+      border: none; border-radius: 12px; font-weight: bold; cursor: pointer;
+      display: flex; justify-content: center; align-items: center; width: 100%;
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); transition: transform 0.1s, filter 0.1s;
+    }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .btn-giant { min-height: 72px; font-size: 24px; padding: 16px; margin-bottom: 12px; }
+    .btn-large { min-height: 56px; font-size: 20px; padding: 12px; margin-bottom: 12px; }
+    .btn-med { min-height: 48px; font-size: 18px; padding: 10px; margin-bottom: 12px; }
+
+    .bg-start { background-color: var(--btn-start); color: white; }
+    .bg-next { background-color: var(--btn-next); color: white; }
+    .bg-rescan { background-color: var(--btn-rescan); color: white; }
+    .bg-finish { background-color: var(--btn-finish); color: white; }
+    .bg-back { background-color: var(--btn-back); color: white; }
+
+    /* กล่องอัปโหลดไฟล์ */
+    .file-upload-box {
+      border: 3px dashed #cbd5e1; border-radius: 16px; padding: 40px 20px; text-align: center;
+      background: var(--card); margin-bottom: 20px;
+    }
+    .file-upload-box input[type="file"] { font-size: 18px; width: 100%; margin-top: 20px; }
+
+    /* ฟอร์มและ Dropdown */
+    .form-group { margin-bottom: 20px; background: var(--card); padding: 16px; border-radius: 12px; }
+    label { display: block; font-size: 18px; font-weight: bold; margin-bottom: 8px; color: var(--text); }
+    select, input[type="number"], input[type="text"] {
+      width: 100%; height: 56px; font-size: 20px; border-radius: 8px; border: 2px solid #cbd5e1;
+      padding: 0 12px; background: #fff;
     }
 
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: 86px; /* เว้นที่ให้แถบปุ่มด้านล่าง */
+    /* ป้ายสถานะขนาดใหญ่ (Status Banner) */
+    .status-banner {
+      width: 100%; padding: 20px 16px; text-align: center; border-radius: 16px; margin-bottom: 16px;
+      font-size: 22px; font-weight: bold; transition: all 0.3s; line-height: 1.4;
     }
+    .status-wait { background-color: var(--status-wait); color: var(--status-wait-text); border: 2px solid #eab308; }
+    .status-success { background-color: var(--status-success); color: var(--status-success-text); border: 2px solid #16a34a; transform: scale(1.02); }
+    .barcode-result { font-size: 32px; font-weight: 900; display: block; margin-top: 8px; word-break: break-all; }
+    .ref-data { font-size: 26px; color: #1e3a8a; display: block; margin-top: 8px; border-top: 1px dashed rgba(0,0,0,0.1); padding-top: 8px; }
 
-    /* Top Compact Bar */
-    .topbar {
-      background: #0f172a;
-      color: #fff;
-      padding: 12px 14px;
-      position: sticky;
-      top: 0;
-      z-index: 90;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .topbar-title { font-size: 1rem; font-weight: 700; margin: 0; }
-    .mode-pill-switch {
-      display: flex;
-      background: #1e293b;
-      padding: 3px;
-      border-radius: 99px;
-    }
-    .mode-pill-btn {
-      border: none;
-      background: transparent;
-      color: #cbd5e1;
-      font-size: 0.78rem;
-      font-weight: 700;
-      padding: 5px 11px;
-      border-radius: 99px;
-      cursor: pointer;
-    }
-    .mode-pill-btn.active { background: var(--primary); color: #fff; }
-
-    .wrap { padding: 12px; max-width: 640px; margin: 0 auto; }
-
-    /* Accordion / Collapsible Cards */
-    details.card, .card {
-      background: var(--surface);
-      border-radius: var(--radius);
-      border: 1px solid var(--border);
-      margin-bottom: 12px;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
-      overflow: hidden;
-    }
-    summary {
-      list-style: none;
-      padding: 13px 15px;
-      font-weight: 700;
-      font-size: 0.94rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      cursor: pointer;
-      user-select: none;
-    }
-    summary::-webkit-details-marker { display: none; }
-    summary .sub-badge {
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--primary);
-      background: #eff6ff;
-      padding: 2px 8px;
-      border-radius: 99px;
-    }
-    .card-body { padding: 0 15px 15px 15px; }
-
-    /* Inputs & Selects - Touch Friendly (min 44px height) */
-    label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
-    select, input[type="text"], input[type="number"], input[type="file"] {
-      width: 100%;
-      min-height: 44px;
-      padding: 9px 12px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      font-size: 0.95rem;
-      background: #fff;
-      color: var(--text);
-      margin-bottom: 10px;
-    }
-    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-
-    /* Touch Buttons */
-    .btn {
-      min-height: 44px;
-      border: none;
-      border-radius: 11px;
-      font-weight: 700;
-      font-size: 0.9rem;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      cursor: pointer;
-      padding: 0 14px;
-    }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-success { background: var(--success); color: #fff; }
-    .btn-danger { background: var(--danger); color: #fff; }
-    .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
-    .btn-sm { min-height: 36px; padding: 0 10px; font-size: 0.8rem; border-radius: 8px; }
-
-    /* Viewfinder */
-    #reader {
-      width: 100%;
-      border-radius: 12px;
-      overflow: hidden;
-      background: #090d16;
-      min-height: 240px;
-      margin-bottom: 10px;
-    }
-
-    .scan-quick-bar {
-      display: grid;
-      grid-template-columns: 1fr auto auto;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-
-    .manual-box {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-    .manual-box input { margin-bottom: 0; flex: 1; font-weight: 600; }
-
-    /* Instant Scan Result Banner */
-    .banner {
-      padding: 12px 14px;
-      border-radius: var(--radius);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-left: 6px solid var(--muted);
-      margin-bottom: 12px;
-    }
-    .banner.found { background: #f0fdf4; border-left-color: var(--success); }
-    .banner.added { background: #eff6ff; border-left-color: var(--primary); }
-    .banner.notfound { background: #fef2f2; border-left-color: var(--danger); }
-    .banner-top { display: flex; justify-content: space-between; font-size: 0.76rem; color: var(--muted); font-weight: 700; }
-    .banner-code { font-size: 1.12rem; font-weight: 800; margin: 2px 0; word-break: break-all; }
-    .banner-sub { font-size: 0.84rem; color: #334155; }
-
-    /* Compact Metrics Strip */
-    .metrics {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-    .metric-box {
-      background: var(--bg);
-      border-radius: 10px;
-      padding: 8px 10px;
-      text-align: center;
-    }
-    .metric-val { font-size: 1.1rem; font-weight: 800; color: var(--primary); }
-    .metric-lbl { font-size: 0.72rem; color: var(--muted); font-weight: 600; }
-
-    /* Mobile Table */
-    .table-scroll {
-      overflow-x: auto;
-      max-height: 360px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      -webkit-overflow-scrolling: touch;
-    }
-    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-    th { background: #f8fafc; position: sticky; top: 0; z-index: 5; }
-    tr.flash-row { background: #fef08a !important; }
-    td[contenteditable="true"] { background: #fffbeb; }
-
-    .pill { padding: 2px 7px; border-radius: 99px; font-size: 0.72rem; font-weight: 700; }
-    .pill-upd { background: #dcfce7; color: #166534; }
-    .pill-new { background: #dbeafe; color: #1e40af; }
-
-    /* Sticky Bottom Thumb Bar */
+    /* ตัวสแกนกล้อง */
+    #reader { width: 100%; border-radius: 16px; overflow: hidden; margin-bottom: 16px; background: #000; }
+    
+    /* กล่องรับค่าจากการพิมพ์/ยิงบาร์โค้ด */
+    .manual-input-box { display: flex; gap: 8px; margin-bottom: 16px; }
+    
+    /* แถบเมนูด้านล่าง (Sticky Bottom Bar) */
     .bottom-bar {
-      position: fixed;
-      bottom: 0; left: 0; right: 0;
-      background: rgba(255, 255, 255, 0.96);
-      backdrop-filter: blur(8px);
-      border-top: 1px solid var(--border);
-      padding: 10px 12px;
-      display: grid;
-      grid-template-columns: 1fr auto auto;
-      gap: 8px;
-      z-index: 95;
-      box-shadow: 0 -4px 14px rgba(0,0,0,0.06);
+      position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); padding: 12px 16px;
+      box-shadow: 0 -4px 10px rgba(0,0,0,0.05); display: flex; gap: 12px; z-index: 100;
     }
+    .bottom-bar button { margin-bottom: 0; }
   </style>
 </head>
 <body>
 
-  <!-- แถบด้านบน: สลับโหมดเร็ว -->
-  <div class="topbar">
-    <h1 class="topbar-title">📱 Scan2Excel</h1>
-    <div class="mode-pill-switch">
-      <button class="mode-pill-btn active" id="btnModeA" onclick="setMode('A')">โหมด A เติมไฟล์</button>
-      <button class="mode-pill-btn" id="btnModeB" onclick="setMode('B')">โหมด B ค้นหา</button>
+  <!-- ================= ขั้นตอนที่ 1: แทรกไฟล์ Excel ================= -->
+  <div id="step1" class="step-container active">
+    <h2>1. เลือกไฟล์ Excel ของคุณ</h2>
+    <div class="file-upload-box">
+      <div style="font-size: 48px; margin-bottom: 10px;">📄</div>
+      <p style="font-size: 20px; font-weight: bold;">รองรับไฟล์ .xlsx และ .xls</p>
+      <input type="file" id="excelFile" accept=".xlsx, .xls" />
     </div>
   </div>
 
-  <div class="wrap">
-    <!-- กล่องแสดงผลการสแกนล่าสุด -->
-    <div id="banner" class="banner">
-      <div class="banner-top">
-        <span id="bannerTag">พร้อมใช้งาน</span>
-        <span id="bannerTime">-</span>
-      </div>
-      <div id="bannerTitle" class="banner-code">เลือกไฟล์ Excel แล้วกดสแกน</div>
-      <div id="bannerDesc" class="banner-sub">แตะ "ตั้งค่าไฟล์" ด้านล่างเพื่อนำเข้า .xlsx หรือโหลดไฟล์ตัวอย่าง</div>
+  <!-- ================= ขั้นตอนที่ 2: เลือกคอลัมน์ที่ต้องการกรอก ================= -->
+  <div id="step2" class="step-container">
+    <h2>2. ตั้งค่าคอลัมน์ที่จะเติมข้อมูล</h2>
+    
+    <div class="form-group">
+      <label>เลือกชีต (Sheet):</label>
+      <select id="sheetSelect" onchange="loadHeaders()"></select>
     </div>
 
-    <!-- กล้องสแกน & พิมพ์/ยิงรหัส -->
-    <div class="card">
-      <div class="card-body" style="padding-top:14px;">
-        <div class="scan-quick-bar">
-          <button class="btn btn-primary" id="btnCamToggle" onclick="toggleCamera()">📷 เปิดกล้องสแกน</button>
-          <button class="btn btn-outline" id="btnTorch" style="display:none;" onclick="toggleTorch()">🔦</button>
-          <label class="btn btn-outline" style="margin:0; cursor:pointer;">
-            🖼️ รูป
-            <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="scanImageFile(event)" />
-          </label>
-        </div>
-
-        <div id="reader" style="display:none;"></div>
-
-        <div class="manual-box">
-          <input type="text" id="manualCode" placeholder="พิมพ์รหัส หรือยิง Barcode แล้วกด Enter..." autocomplete="off" />
-          <button class="btn btn-outline" onclick="submitManualCode()">ตกลง</button>
-        </div>
-      </div>
+    <div class="form-group">
+      <label>1. คอลัมน์เป้าหมาย (ที่จะเติม Barcode ลงไป):</label>
+      <select id="targetColSelect"></select>
     </div>
 
-    <!-- การ์ดพับเก็บได้: 1. ไฟล์ Excel & ตั้งค่าคอลัมน์ -->
-    <details class="card" id="fileAccordion" open>
-      <summary>
-        <span>📁 ไฟล์ Excel & ตั้งค่าคอลัมน์</span>
-        <span class="sub-badge" id="fileBadge">ยังไม่เลือกไฟล์</span>
-      </summary>
-      <div class="card-body">
-        <div style="display:flex; gap:8px; margin-bottom:10px;">
-          <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" style="margin-bottom:0; flex:1;" />
-          <button class="btn btn-outline btn-sm" onclick="downloadSample()">ตัวอย่าง</button>
-        </div>
+    <div class="form-group">
+      <label>2. คอลัมน์อ้างอิง (ไว้โชว์ชื่อสินค้า/รายการตอนสแกน):</label>
+      <select id="refColSelect"></select>
+    </div>
 
-        <div id="colSettings" style="display:none;">
-          <div class="row-2">
-            <div>
-              <label>ชีต (Sheet)</label>
-              <select id="sheetSel" onchange="onSheetSelect()"></select>
-            </div>
-            <div>
-              <label>คอลัมน์รหัส (Key)</label>
-              <select id="keySel" onchange="saveCfg()"></select>
-            </div>
-          </div>
+    <div class="form-group">
+      <label>3. เริ่มสแกนที่แถวหมายเลข (Row):</label>
+      <input type="number" id="startRowInput" value="2" min="1" />
+      <p style="font-size: 14px; color: var(--muted); margin-top: 4px;">* ระบบค้นหาแถวว่างแรกให้เป็นค่าเริ่มต้น</p>
+    </div>
 
-          <div id="cfgModeA">
-            <div class="row-2">
-              <div>
-                <label>เมื่อพบรหัส</label>
-                <select id="matchSel" onchange="saveCfg()">
-                  <option value="update_append">อัปเดต / ไม่พบเพิ่มใหม่</option>
-                  <option value="update_only">อัปเดตแถวเดิมเท่านั้น</option>
-                  <option value="append_always">เพิ่มแถวใหม่ทุกครั้ง</option>
-                </select>
-              </div>
-              <div>
-                <label>ข้อความสถานะ</label>
-                <input type="text" id="statusVal" value="ตรวจนับแล้ว" onchange="saveCfg()" />
-              </div>
-            </div>
-
-            <div class="row-2">
-              <div>
-                <label>คอลัมน์สถานะ</label>
-                <select id="statusColSel" onchange="saveCfg()"></select>
-              </div>
-              <div>
-                <label>คอลัมน์เวลาสแกน</label>
-                <select id="timeColSel" onchange="saveCfg()"></select>
-              </div>
-            </div>
-            <div>
-              <label>คอลัมน์จำนวน (+1)</label>
-              <select id="qtyColSel" onchange="saveCfg()"></select>
-            </div>
-          </div>
-
-          <div id="cfgModeB" style="display:none;">
-            <label>คอลัมน์ชื่อ/รายละเอียดที่แสดงเด่น</label>
-            <select id="dispColSel" onchange="saveCfg()"></select>
-          </div>
-
-          <div class="row-2">
-            <div>
-              <label>กันสแกนซ้ำ (วินาที)</label>
-              <input type="number" id="cooldownInp" value="1.5" step="0.5" min="0" onchange="saveCfg()" />
-            </div>
-            <div>
-              <label>กล้อง</label>
-              <select id="camSel"></select>
-            </div>
-          </div>
-
-          <label style="display:flex; align-items:center; gap:8px; font-weight:600; color:var(--text); margin-bottom:0;">
-            <input type="checkbox" id="beepChk" checked onchange="saveCfg()" style="width:20px; height:20px; margin:0;" />
-            เปิดเสียงบี๊บแจ้งเตือนเมื่อสแกน
-          </label>
-        </div>
-      </div>
-    </details>
-
-    <!-- การ์ดพับเก็บได้: 2. ตารางข้อมูล -->
-    <details class="card" open>
-      <summary>
-        <span>📊 ข้อมูลในตาราง (แตะช่องเพื่อแก้ได้)</span>
-        <span class="sub-badge" id="countBadge">0 แถว</span>
-      </summary>
-      <div class="card-body">
-        <div class="metrics">
-          <div class="metric-box">
-            <div class="metric-val" id="mTotal">0</div>
-            <div class="metric-lbl">รายการทั้งหมด</div>
-          </div>
-          <div class="metric-box">
-            <div class="metric-val" id="mScanned">0</div>
-            <div class="metric-lbl">สแกนสำเร็จ</div>
-          </div>
-          <div class="metric-box">
-            <div class="metric-val" id="mMode">A</div>
-            <div class="metric-lbl">โหมดใช้งาน</div>
-          </div>
-        </div>
-
-        <div class="table-scroll">
-          <table>
-            <thead><tr id="tblHead"></tr></thead>
-            <tbody id="tblBody">
-              <tr><td style="text-align:center; padding:28px; color:var(--muted);">ยังไม่มีข้อมูล Excel</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </details>
+    <button class="btn-giant bg-next" onclick="goToStep3()">ไปหน้าสแกน ➔</button>
+    <button class="btn-large bg-back" onclick="resetToStep1()">ย้อนกลับ</button>
   </div>
 
-  <!-- แถบปุ่มหลักด้านล่าง ใช้งานง่ายด้วยมือเดียว -->
-  <div class="bottom-bar">
-    <button class="btn btn-success" id="btnExport" onclick="exportFile()" disabled>💾 บันทึกไฟล์ .xlsx</button>
-    <button class="btn btn-outline" id="btnUndo" onclick="undoAction()" disabled>↩️ ย้อนกลับ</button>
-    <button class="btn btn-outline" onclick="toggleCamera()">📷</button>
+  <!-- ================= ขั้นตอนที่ 3-6: หน้าจอการสแกน (Wizard หลัก) ================= -->
+  <div id="step3" class="step-container">
+    
+    <!-- ป้ายสถานะขนาดใหญ่ (ครอบคลุมขั้นตอนที่ 4) -->
+    <div id="statusBanner" class="status-banner status-wait">
+      <span id="statusText">เตรียมพร้อมสแกน...</span>
+      <span id="refDataDisplay" class="ref-data">-</span>
+      <span id="barcodeDisplay" class="barcode-result" style="display:none;"></span>
+    </div>
+
+    <!-- กล้องสแกน (ขั้นตอนที่ 3) -->
+    <div id="reader"></div>
+
+    <!-- ปุ่มควบคุมการสแกน -->
+    <button id="btnStartScan" class="btn-giant bg-start" onclick="startCamera()">📷 กดเริ่มสแกน (เปิดกล้อง)</button>
+    
+    <div class="manual-input-box">
+      <input type="text" id="manualInput" placeholder="หรือยิงบาร์โค้ด / พิมพ์ที่นี่..." autocomplete="off" />
+      <button class="bg-next" style="width: 100px; font-size: 20px; border-radius: 8px;" onclick="handleManualInput()">ตกลง</button>
+    </div>
+
+    <!-- ปุ่มสำหรับแก้ไข (ขั้นตอนที่ 5 ย่อย) -->
+    <div style="display: flex; gap: 8px;">
+      <button class="btn-large bg-back" style="flex: 1;" onclick="goBackOneRow()">⬅️ ย้อน 1 แถว</button>
+      <button id="btnRescan" class="btn-large bg-rescan" style="flex: 1;" onclick="clearCurrentRow()" disabled>🔄 สแกนใหม่</button>
+    </div>
+    
+    <!-- ปุ่มเสร็จสิ้น (ขั้นตอนที่ 6) -->
+    <button class="btn-large bg-finish" style="margin-top: 16px;" onclick="finishAndExport()">📥 เสร็จสิ้น & โหลดไฟล์ Excel</button>
+
   </div>
 
-<script>
-  let wb = null;
-  let outFileName = "scanned_mobile.xlsx";
-  let mode = "A";
-  let headers = [];
-  let rows = [];
-  let logRows = [];
-  let undoStack = [];
-  let scannedTotal = 0;
+  <!-- แถบเมนูด้านล่างสุด (ขั้นตอนที่ 5 ถัดไป) จะแสดงเฉพาะตอนอยู่หน้าสแกน -->
+  <div id="bottomActionBar" class="bottom-bar" style="display: none;">
+    <button id="btnNextRow" class="btn-giant bg-next" onclick="goToNextRow()" disabled>ถัดไป ➔ (กด Spacebar ได้)</button>
+  </div>
 
-  let scanner = null;
-  let camActive = false;
-  let torchState = false;
-  let lastCode = "";
-  let lastTime = 0;
+  <!-- ================= โค้ด JavaScript ควบคุมการทำงาน ================= -->
+  <script>
+    // ตัวแปรสถานะ
+    let workbook = null;
+    let originalFileName = "";
+    let excelData = []; // เก็บข้อมูลแบบ Array of Arrays (2D) เพื่อคงตำแหน่งแถวเป๊ะๆ
+    let headers = [];
+    
+    let currentRowIndex = 1; // 0-based index ของ excelData (1 = แถวที่ 2 ใน Excel)
+    let targetColIndex = 0;
+    let refColIndex = 0;
+    
+    let html5QrCode = null;
+    let isCameraRunning = false;
+    let isRowLocked = false; // กันสแกนซ้ำในแถวเดิม
 
-  const CFG_KEY = "scan2excel_mobile_cfg_v1";
-  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    // Audio Context สำหรับเสียงบี๊บ
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
-  function beep(kind = "ok") {
-    if (!document.getElementById("beepChk").checked) return;
-    if (audioCtx.state === "suspended") audioCtx.resume();
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    osc.connect(g); g.connect(audioCtx.destination);
-    if (kind === "ok") {
-      osc.frequency.setValueAtTime(1046.5, audioCtx.currentTime);
-      g.gain.setValueAtTime(0.18, audioCtx.currentTime);
-      osc.start(); osc.stop(audioCtx.currentTime + 0.11);
-    } else if (kind === "new") {
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(880, audioCtx.currentTime);
-      osc.frequency.setValueAtTime(1318, audioCtx.currentTime + 0.08);
-      g.gain.setValueAtTime(0.18, audioCtx.currentTime);
-      osc.start(); osc.stop(audioCtx.currentTime + 0.18);
-    } else {
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(220, audioCtx.currentTime);
-      g.gain.setValueAtTime(0.2, audioCtx.currentTime);
-      osc.start(); osc.stop(audioCtx.currentTime + 0.25);
-    }
-  }
-
-  window.addEventListener("DOMContentLoaded", async () => {
-    loadCfg();
-    await loadCameras();
-    document.getElementById("manualCode").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); submitManualCode(); }
+    // ================= ขั้นตอนที่ 1: โหลดไฟล์ Excel =================
+    document.getElementById('excelFile').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      
+      originalFileName = file.name.replace(/\.[^/.]+$/, "") + "_updated.xlsx";
+      
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        const data = new Uint8Array(event.target.result);
+        workbook = XLSX.read(data, { type: 'array' });
+        
+        // เอาชื่อชีตใส่ Dropdown
+        const sheetSelect = document.getElementById('sheetSelect');
+        sheetSelect.innerHTML = '';
+        workbook.SheetNames.forEach(name => {
+          sheetSelect.innerHTML += `<option value="${name}">${name}</option>`;
+        });
+        
+        loadHeaders();
+        switchView('step2');
+      };
+      reader.readAsArrayBuffer(file);
     });
-  });
 
-  function submitManualCode() {
-    const inp = document.getElementById("manualCode");
-    const val = inp.value.trim();
-    if (val) { onScan(val); inp.value = ""; }
-  }
-
-  function saveCfg() {
-    localStorage.setItem(CFG_KEY, JSON.stringify({
-      mode,
-      keyCol: document.getElementById("keySel").value,
-      matchAction: document.getElementById("matchSel").value,
-      statusVal: document.getElementById("statusVal").value,
-      statusCol: document.getElementById("statusColSel").value,
-      timeCol: document.getElementById("timeColSel").value,
-      qtyCol: document.getElementById("qtyColSel").value,
-      dispCol: document.getElementById("dispColSel").value,
-      cooldown: document.getElementById("cooldownInp").value,
-      beep: document.getElementById("beepChk").checked
-    }));
-  }
-
-  function loadCfg() {
-    try {
-      const c = JSON.parse(localStorage.getItem(CFG_KEY) || "{}");
-      if (c.matchAction) document.getElementById("matchSel").value = c.matchAction;
-      if (c.statusVal) document.getElementById("statusVal").value = c.statusVal;
-      if (c.cooldown) document.getElementById("cooldownInp").value = c.cooldown;
-      if (typeof c.beep === "boolean") document.getElementById("beepChk").checked = c.beep;
-      if (c.mode) setMode(c.mode, false);
-    } catch (_) {}
-  }
-
-  function setMode(m, persist = true) {
-    mode = m;
-    document.getElementById("btnModeA").classList.toggle("active", m === "A");
-    document.getElementById("btnModeB").classList.toggle("active", m === "B");
-    document.getElementById("cfgModeA").style.display = m === "A" ? "block" : "none";
-    document.getElementById("cfgModeB").style.display = m === "B" ? "block" : "none";
-    document.getElementById("mMode").textContent = m;
-    renderTbl();
-    if (persist) saveCfg();
-  }
-
-  document.getElementById("excelInput").addEventListener("change", (e) => {
-    const f = e.target.files[0];
-    if (!f) return;
-    outFileName = f.name.replace(/\.(xlsx|xls|csv)$/i, "") + "_scanned.xlsx";
-    document.getElementById("fileBadge").textContent = f.name;
-    const fr = new FileReader();
-    fr.onload = (ev) => {
-      wb = XLSX.read(new Uint8Array(ev.target.result), { type: "array", cellDates: true });
-      const sel = document.getElementById("sheetSel");
-      sel.innerHTML = wb.SheetNames.map(n => `<option value="${n}">${n}</option>`).join("");
-      document.getElementById("colSettings").style.display = "block";
-      onSheetSelect();
-    };
-    fr.readAsArrayBuffer(f);
-  });
-
-  function onSheetSelect() {
-    if (!wb) return;
-    const ws = wb.Sheets[document.getElementById("sheetSel").value];
-    rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
-    logRows = [];
-    undoStack = [];
-    scannedTotal = 0;
-    const set = new Set();
-    if (rows.length > 0) Object.keys(rows[0]).forEach(k => set.add(k));
-    headers = Array.from(set);
-    if (!headers.length) headers = ["Barcode", "Status", "Scan_Time", "Qty"];
-
-    const saved = JSON.parse(localStorage.getItem(CFG_KEY) || "{}");
-    const opts = (addNew, lbl) => (addNew ? `<option value="__NEW__">${lbl}</option><option value="__NONE__">-- ไม่ใช้ --</option>` : "") +
-      headers.map(h => `<option value="${h}">${h}</option>`).join("");
-
-    document.getElementById("keySel").innerHTML = opts(false);
-    document.getElementById("statusColSel").innerHTML = opts(true, "+ สร้างคอลัมน์ [สถานะ]");
-    document.getElementById("timeColSel").innerHTML = opts(true, "+ สร้างคอลัมน์ [เวลาสแกน]");
-    document.getElementById("qtyColSel").innerHTML = opts(true, "+ สร้างคอลัมน์ [จำนวน]");
-    document.getElementById("dispColSel").innerHTML = opts(false);
-
-    const find = (kws) => headers.find(h => kws.some(k => h.toLowerCase().includes(k)));
-    document.getElementById("keySel").value = saved.keyCol && headers.includes(saved.keyCol) ? saved.keyCol : (find(["barcode","qr","code","sku","รหัส"]) || headers[0]);
-    document.getElementById("statusColSel").value = saved.statusCol || find(["status","สถานะ"]) || "__NEW__";
-    document.getElementById("timeColSel").value = saved.timeCol || find(["time","เวลา"]) || "__NEW__";
-    document.getElementById("qtyColSel").value = saved.qtyCol || find(["qty","จำนวน"]) || "__NONE__";
-    document.getElementById("dispColSel").value = saved.dispCol && headers.includes(saved.dispCol) ? saved.dispCol : (find(["name","title","รายการ","ชื่อ"]) || headers[0]);
-
-    document.getElementById("btnExport").disabled = false;
-    setBanner("", "โหลดไฟล์สำเร็จ", `พร้อมสแกน ${rows.length} รายการ`, "-");
-    renderTbl();
-  }
-
-  function ensureCol(selId, defName) {
-    const v = document.getElementById(selId).value;
-    if (v === "__NONE__") return null;
-    if (v === "__NEW__") {
-      if (!headers.includes(defName)) {
-        headers.push(defName);
-        rows.forEach(r => { if (!(defName in r)) r[defName] = ""; });
-      }
-      return defName;
-    }
-    return v;
-  }
-
-  function onScan(raw) {
-    const code = String(raw).trim();
-    if (!code) return;
-    const now = Date.now();
-    const cd = (parseFloat(document.getElementById("cooldownInp").value) || 0) * 1000;
-    if (code === lastCode && now - lastTime < cd) return;
-    lastCode = code; lastTime = now;
-
-    if (!wb) {
-      beep("err");
-      setBanner("notfound", code, "กรุณาเลือกไฟล์ Excel ก่อนสแกน", "-");
-      return;
-    }
-
-    undoStack.push(JSON.stringify({ rows, headers, logRows, scannedTotal }));
-    document.getElementById("btnUndo").disabled = false;
-
-    const keyCol = document.getElementById("keySel").value;
-    const ts = new Date().toLocaleString("th-TH", { hour12: false });
-    const idx = rows.findIndex(r => String(r[keyCol] ?? "").trim().toLowerCase() === code.toLowerCase());
-
-    if (mode === "A") {
-      const act = document.getElementById("matchSel").value;
-      const stVal = document.getElementById("statusVal").value || "สแกนแล้ว";
-      const stCol = ensureCol("statusColSel", "สถานะการสแกน");
-      const tmCol = ensureCol("timeColSel", "เวลาสแกนล่าสุด");
-      const qtCol = ensureCol("qtyColSel", "จำนวนที่นับได้");
-
-      if (idx !== -1 && act !== "append_always") {
-        const r = rows[idx];
-        if (stCol) r[stCol] = stVal;
-        if (tmCol) r[tmCol] = ts;
-        if (qtCol) r[qtCol] = (Number(r[qtCol]) || 0) + 1;
-        r.__t = "U";
-        scannedTotal++;
-        beep("ok");
-        const info = Object.entries(r).filter(([k]) => !k.startsWith("__")).map(([k,v]) => `${k}: <b>${v}</b>`).join(" • ");
-        setBanner("found", `✅ ${code}`, info, ts);
-        renderTbl(idx);
-      } else if (act === "update_only") {
-        undoStack.pop();
-        beep("err");
-        setBanner("notfound", `❌ ${code}`, "ไม่พบในไฟล์เดิม (โหมดอัปเดตแถวเดิมเท่านั้น)", ts);
-      } else {
-        const nr = {};
-        headers.forEach(h => nr[h] = "");
-        nr[keyCol] = code;
-        if (stCol) nr[stCol] = stVal;
-        if (tmCol) nr[tmCol] = ts;
-        if (qtCol) nr[qtCol] = 1;
-        nr.__t = "N";
-        rows.push(nr);
-        scannedTotal++;
-        beep("new");
-        setBanner("added", `➕ ${code}`, `เพิ่มแถวใหม่ใน "${keyCol}" แล้ว`, ts);
-        renderTbl(rows.length - 1);
-      }
-    } else {
-      const disp = document.getElementById("dispColSel").value;
-      scannedTotal++;
-      if (idx !== -1) {
-        const f = rows[idx];
-        beep("ok");
-        const entry = { "เวลาสแกน": ts, "รหัส": code, "ผล": "พบข้อมูล", ...f };
-        delete entry.__t;
-        logRows.unshift(entry);
-        const detail = Object.entries(f).filter(([k]) => !k.startsWith("__")).map(([k,v]) => `${k}: <b>${v}</b>`).join(" • ");
-        setBanner("found", `📦 ${f[disp] || code}`, detail, ts);
-      } else {
-        beep("err");
-        const entry = { "เวลาสแกน": ts, "รหัส": code, "ผล": "ไม่พบ" };
-        headers.forEach(h => { if (!(h in entry)) entry[h] = "-"; });
-        logRows.unshift(entry);
-        setBanner("notfound", `⚠️ ${code}`, "ไม่พบในฐานข้อมูล บันทึกลง Log แล้ว", ts);
-      }
-      renderTbl(0);
-    }
-  }
-
-  function setBanner(cls, title, desc, time) {
-    document.getElementById("banner").className = "banner " + cls;
-    document.getElementById("bannerTitle").textContent = title;
-    document.getElementById("bannerDesc").innerHTML = desc;
-    document.getElementById("bannerTime").textContent = time;
-  }
-
-  function renderTbl(hl = -1) {
-    const list = mode === "A" ? rows : logRows;
-    const cols = mode === "A" ? headers : (logRows.length ? Object.keys(logRows[0]) : ["เวลาสแกน", "รหัส", "ผล", ...headers]);
-    document.getElementById("mTotal").textContent = list.length;
-    document.getElementById("mScanned").textContent = scannedTotal;
-    document.getElementById("countBadge").textContent = `${list.length} แถว`;
-
-    document.getElementById("tblHead").innerHTML = `<th>#</th>${mode === "A" ? "<th>สถานะ</th>" : ""}` + cols.map(c => `<th>${c}</th>`).join("");
-    if (!list.length) {
-      document.getElementById("tblBody").innerHTML = `<tr><td colspan="${cols.length + 2}" style="text-align:center;padding:24px;color:var(--muted);">ไม่มีข้อมูล</td></tr>`;
-      return;
-    }
-
-    document.getElementById("tblBody").innerHTML = list.map((r, i) => {
-      const badge = mode === "A"
-        ? `<td>${r.__t === "U" ? '<span class="pill pill-upd">อัปเดต</span>' : r.__t === "N" ? '<span class="pill pill-new">ใหม่</span>' : '-'}</td>`
-        : "";
-      const tds = cols.map(c => `<td contenteditable="true" onblur="editCell(${i},'${c.replace(/'/g,"\\'")}',this.innerText)">${r[c] ?? ""}</td>`).join("");
-      return `<tr class="${i === hl ? "flash-row" : ""}">${`<td>${i+1}</td>`}${badge}${tds}</tr>`;
-    }).join("");
-  }
-
-  function editCell(i, col, val) {
-    const list = mode === "A" ? rows : logRows;
-    if (list[i]) list[i][col] = val.trim();
-  }
-
-  function undoAction() {
-    if (!undoStack.length) return;
-    const p = JSON.parse(undoStack.pop());
-    rows = p.rows; headers = p.headers; logRows = p.logRows; scannedTotal = p.scannedTotal;
-    document.getElementById("btnUndo").disabled = undoStack.length === 0;
-    renderTbl();
-  }
-
-  async function loadCameras() {
-    try {
-      const cams = await Html5Qrcode.getCameras();
-      const sel = document.getElementById("camSel");
-      if (cams && cams.length) {
-        sel.innerHTML = cams.map((c, i) => `<option value="${c.id}">${c.label || "กล้อง " + (i+1)}</option>`).join("");
-        const back = cams.find(c => /back|rear|environment/i.test(c.label));
-        if (back) sel.value = back.id;
-      }
-    } catch (_) {}
-  }
-
-  async function toggleCamera() {
-    const readerEl = document.getElementById("reader");
-    const btn = document.getElementById("btnCamToggle");
-    if (!camActive) {
-      readerEl.style.display = "block";
-      scanner = new Html5Qrcode("reader");
-      const camId = document.getElementById("camSel").value;
-      try {
-        await scanner.start(
-          camId ? { deviceId: { exact: camId } } : { facingMode: "environment" },
-          { fps: 15, qrbox: { width: 240, height: 150 } },
-          (txt) => onScan(txt),
-          () => {}
-        );
-        camActive = true;
-        btn.textContent = "⏹ ปิดกล้อง";
-        btn.classList.replace("btn-primary", "btn-danger");
-        const cap = scanner.getRunningTrackCameraCapabilities();
-        if (cap && cap.torchFeature().isSupported()) {
-          document.getElementById("btnTorch").style.display = "inline-flex";
-        }
-      } catch (err) {
-        readerEl.style.display = "none";
-        alert("เปิดกล้องไม่ได้: โปรดเปิดผ่าน HTTPS หรือ localhost และอนุญาตสิทธิ์กล้อง");
-      }
-    } else {
-      await scanner.stop();
-      scanner.clear();
-      readerEl.style.display = "none";
-      camActive = false; torchState = false;
-      document.getElementById("btnTorch").style.display = "none";
-      btn.textContent = "📷 เปิดกล้องสแกน";
-      btn.classList.replace("btn-danger", "btn-primary");
-    }
-  }
-
-  async function toggleTorch() {
-    if (!camActive || !scanner) return;
-    torchState = !torchState;
-    await scanner.applyVideoConstraints({ advanced: [{ torch: torchState }] });
-  }
-
-  async function scanImageFile(e) {
-    const f = e.target.files[0];
-    if (!f) return;
-    if (camActive) await toggleCamera();
-    const fs = new Html5Qrcode("reader");
-    document.getElementById("reader").style.display = "block";
-    try {
-      const code = await fs.scanFile(f, true);
-      onScan(code);
-    } catch (_) {
-      beep("err");
-      alert("ไม่พบบาร์โค้ด/คิวอาร์โค้ดในรูปภาพ");
-    } finally {
-      fs.clear();
-      document.getElementById("reader").style.display = "none";
-      e.target.value = "";
-    }
-  }
-
-  function exportFile() {
-    if (!wb) return;
-    if (mode === "A") {
-      const sName = document.getElementById("sheetSel").value;
-      const clean = rows.map(r => {
-        const o = {};
-        headers.forEach(h => o[h] = r[h] ?? "");
-        return o;
+    // ================= ขั้นตอนที่ 2: ตั้งค่าคอลัมน์ =================
+    function loadHeaders() {
+      const sheetName = document.getElementById('sheetSelect').value;
+      const worksheet = workbook.Sheets[sheetName];
+      // แปลงเป็น Array 2 มิติ (แถว x คอลัมน์) โหมด header: 1
+      excelData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+      
+      if (excelData.length === 0) return alert("ไม่พบข้อมูลในชีตนี้");
+      
+      headers = excelData[0]; // แถวแรกคือหัวคอลัมน์
+      
+      const tSelect = document.getElementById('targetColSelect');
+      const rSelect = document.getElementById('refColSelect');
+      tSelect.innerHTML = ''; rSelect.innerHTML = '';
+      
+      headers.forEach((h, i) => {
+        const optionText = `คอลัมน์ ${String.fromCharCode(65 + i)}: ${h || 'ไม่มีชื่อ'}`;
+        tSelect.innerHTML += `<option value="${i}">${optionText}</option>`;
+        rSelect.innerHTML += `<option value="${i}">${optionText}</option>`;
       });
-      wb.Sheets[sName] = XLSX.utils.json_to_sheet(clean, { header: headers });
-      XLSX.writeFile(wb, outFileName);
-    } else {
-      const nwb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(nwb, XLSX.utils.json_to_sheet(logRows), "Scan_Log");
-      XLSX.writeFile(nwb, "Mobile_Lookup_Log.xlsx");
-    }
-  }
 
-  function downloadSample() {
-    const data = [
-      { "Barcode": "8850123456789", "ชื่อสินค้า": "น้ำดื่มแพ็ก 12 ขวด", "หมวดหมู่": "เครื่องดื่ม", "จำนวน": 20, "สถานะ": "", "เวลาสแกน": "" },
-      { "Barcode": "8850987654321", "ชื่อสินค้า": "กาแฟกระป๋อง", "หมวดหมู่": "เครื่องดื่ม", "จำนวน": 12, "สถานะ": "", "เวลาสแกน": "" }
-    ];
-    const nwb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(nwb, XLSX.utils.json_to_sheet(data), "Stock");
-    XLSX.writeFile(nwb, "Sample_Mobile_Stock.xlsx");
-  }
-</script>
+      // เดาคอลัมน์อ้างอิง (ถ้ามีชื่อสินค้า)
+      if(headers.length > 1) rSelect.value = 1;
+
+      // หาแถวว่างแรกในคอลัมน์เป้าหมาย
+      let firstEmpty = 1;
+      for (let r = 1; r < excelData.length; r++) {
+        if (excelData[r] === undefined) excelData[r] = []; // เติมแถวว่างกรณี array แหว่ง
+        if (!excelData[r][0] && excelData[r][0] !== 0) { // ถ้าช่องแรกๆ ว่าง
+           firstEmpty = r;
+           break;
+        }
+      }
+      document.getElementById('startRowInput').value = firstEmpty + 1; // +1 ให้ตรงกับเลขแถว Excel
+    }
+
+    function goToStep3() {
+      targetColIndex = parseInt(document.getElementById('targetColSelect').value);
+      refColIndex = parseInt(document.getElementById('refColSelect').value);
+      currentRowIndex = parseInt(document.getElementById('startRowInput').value) - 1;
+
+      // ถ้าผู้ใช้กรอกแถวเกินข้อมูลที่มี ให้สร้างแถวเปล่าเผื่อไว้
+      while (excelData.length <= currentRowIndex) {
+        excelData.push(new Array(headers.length).fill(""));
+      }
+
+      switchView('step3');
+      document.getElementById('bottomActionBar').style.display = 'flex';
+      updateUIForCurrentRow();
+    }
+
+    // ================= การจัดการ UI หน้าสแกน =================
+    function updateUIForCurrentRow() {
+      // ดึงข้อมูลอ้างอิง
+      let refData = excelData[currentRowIndex][refColIndex] || "ไม่มีข้อมูลอ้างอิง";
+      let existingTarget = excelData[currentRowIndex][targetColIndex];
+
+      const banner = document.getElementById('statusBanner');
+      const text = document.getElementById('statusText');
+      const refDisp = document.getElementById('refDataDisplay');
+      const barcodeDisp = document.getElementById('barcodeDisplay');
+      const btnNext = document.getElementById('btnNextRow');
+      const btnRescan = document.getElementById('btnRescan');
+
+      refDisp.textContent = `แถวที่ ${currentRowIndex + 1}: ${refData}`;
+
+      if (existingTarget) {
+        // แถวนี้โดนสแกนไปแล้ว (Lock)
+        isRowLocked = true;
+        banner.className = 'status-banner status-success';
+        text.textContent = 'เรียบร้อย!';
+        barcodeDisp.textContent = existingTarget;
+        barcodeDisp.style.display = 'block';
+        btnNext.disabled = false;
+        btnRescan.disabled = false;
+        
+        // ถ้ากล้องเปิดอยู่ ให้หยุดชั่วคราว
+        if(isCameraRunning && html5QrCode) html5QrCode.pause();
+
+      } else {
+        // แถวนี้ยังว่าง (รอสแกน)
+        isRowLocked = false;
+        banner.className = 'status-banner status-wait';
+        text.textContent = `กำลังรอสแกนแถวที่ ${currentRowIndex + 1}...`;
+        barcodeDisp.style.display = 'none';
+        btnNext.disabled = true;
+        btnRescan.disabled = true;
+
+        // ให้กล้องทำงานต่อ
+        if(isCameraRunning && html5QrCode) html5QrCode.resume();
+      }
+      
+      // ดึง Focus ไปที่กล่องรับค่าเสมอ เพื่อให้พร้อมรับเครื่องยิงบาร์โค้ด
+      document.getElementById('manualInput').focus();
+    }
+
+    // ================= ขั้นตอนที่ 3-4: การอ่าน Barcode =================
+    async function startCamera() {
+      if (isCameraRunning) return;
+      
+      html5QrCode = new Html5Qrcode("reader");
+      try {
+        await html5QrCode.start(
+          { facingMode: "environment" }, // เปิดกล้องหลัง
+          { fps: 15, qrbox: { width: 250, height: 150 } },
+          onScanSuccess,
+          (errorMessage) => { /* ละเว้น error ยิบย่อยระหว่างสแกนไม่ติด */ }
+        );
+        isCameraRunning = true;
+        document.getElementById('btnStartScan').style.display = 'none';
+        updateUIForCurrentRow();
+      } catch (err) {
+        alert("ไม่สามารถเปิดกล้องได้ กรุณาตรวจสอบสิทธิ์การเข้าถึงกล้อง (ต้องเปิดผ่าน https หรือ localhost)");
+      }
+    }
+
+    function handleManualInput() {
+      const input = document.getElementById('manualInput');
+      const val = input.value.trim();
+      if (val) {
+        onScanSuccess(val);
+        input.value = ""; // ล้างค่า
+      }
+    }
+
+    // เมื่ออ่านค่าได้สำเร็จ
+    function onScanSuccess(decodedText) {
+      if (isRowLocked) return; // ล็อกแถวไว้ ห้ามเขียนซ้ำจนกว่าจะกดถัดไป
+      
+      // บันทึกค่าลง Memory (คงรูปแบบ Text String)
+      excelData[currentRowIndex][targetColIndex] = String(decodedText);
+      
+      // แจ้งเตือน: เสียง + สั่น
+      playSuccessBeep();
+      if (navigator.vibrate) navigator.vibrate([200]);
+
+      // อัปเดต UI ทันที
+      updateUIForCurrentRow();
+    }
+
+    function playSuccessBeep() {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(1046.5, audioCtx.currentTime); // โน้ต C6
+      gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.1);
+    }
+
+    // ดักจับ Enter จากเครื่องยิงบาร์โค้ด และ Spacebar จากคีย์บอร์ด
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        // ถ้าโฟกัสอยู่ที่ input ให้รับค่า ถ้าไม่ได้โฟกัสและปุ่มถัดไปกดได้ ให้กดถัดไป
+        if (document.activeElement.id === 'manualInput') {
+           handleManualInput();
+        } else if (!document.getElementById('btnNextRow').disabled) {
+           goToNextRow();
+        }
+      }
+      if (e.key === ' ' || e.code === 'Space') {
+        if (document.activeElement.tagName !== 'INPUT' && !document.getElementById('btnNextRow').disabled) {
+          e.preventDefault();
+          goToNextRow();
+        }
+      }
+    });
+
+    // ================= ขั้นตอนที่ 5: เลื่อนแถว และแก้ไข =================
+    function goToNextRow() {
+      if (!isRowLocked) return; // ต้องสแกนให้เสร็จก่อน
+      currentRowIndex++;
+      
+      // สร้างแถวเปล่าเผื่อไว้ถ้าถึงปลายข้อมูล
+      if (excelData.length <= currentRowIndex) {
+        excelData.push(new Array(headers.length).fill(""));
+      }
+      
+      updateUIForCurrentRow();
+    }
+
+    function goBackOneRow() {
+      if (currentRowIndex > 1) { // ห้ามขึ้นไปเกินแถว 2 (ใต้ Header)
+        currentRowIndex--;
+        updateUIForCurrentRow();
+      }
+    }
+
+    function clearCurrentRow() {
+      if (confirm("ต้องการลบค่าบาร์โค้ดในแถวนี้ เพื่อสแกนใหม่ใช่หรือไม่?")) {
+        excelData[currentRowIndex][targetColIndex] = "";
+        updateUIForCurrentRow();
+      }
+    }
+
+    // ================= ขั้นตอนที่ 6: สร้างและดาวน์โหลดไฟล์ =================
+    function finishAndExport() {
+      if(!confirm("ยืนยันการเสร็จสิ้นและส่งออกไฟล์ Excel?")) return;
+      
+      // ปิดกล้อง
+      if (isCameraRunning && html5QrCode) {
+        html5QrCode.stop().then(() => {
+          html5QrCode.clear();
+          isCameraRunning = false;
+        }).catch(err => console.log(err));
+      }
+
+      // นำ Array 2D กลับไปเขียนทับ Sheet เดิม
+      const sheetName = document.getElementById('sheetSelect').value;
+      const newWorksheet = XLSX.utils.aoa_to_sheet(excelData);
+      workbook.Sheets[sheetName] = newWorksheet;
+      
+      // สั่งดาวน์โหลด
+      XLSX.writeFile(workbook, originalFileName);
+      
+      // รีเซ็ตแอป
+      alert("ดาวน์โหลดไฟล์เรียบร้อยแล้ว!");
+      resetToStep1();
+    }
+
+    // ================= ฟังก์ชันควบคุมหน้าจอ (View Manager) =================
+    function switchView(viewId) {
+      document.querySelectorAll('.step-container').forEach(el => el.classList.remove('active'));
+      document.getElementById(viewId).classList.add('active');
+    }
+
+    function resetToStep1() {
+      workbook = null;
+      excelData = [];
+      document.getElementById('excelFile').value = '';
+      document.getElementById('bottomActionBar').style.display = 'none';
+      if (isCameraRunning && html5QrCode) {
+        html5QrCode.stop().then(() => { html5QrCode.clear(); isCameraRunning = false; }).catch(()=>{});
+      }
+      switchView('step1');
+    }
+  </script>
 </body>
 </html>
