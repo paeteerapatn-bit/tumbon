@@ -2,9 +2,8 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8">
-  <!-- ล็อกหน้าจอให้พอดีเป๊ะทุกอุปกรณ์ ป้องกันการซูมและการสวิง -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Scan2Excel - Ultimate Version</title>
+  <title>Scan2Excel - Mobile Vertical Pro</title>
   
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -17,7 +16,6 @@
     
     * { box-sizing: border-box; font-family: system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
     
-    /* ล็อก Body ให้เป็นแอปพลิเคชันเต็มจอ */
     html, body { 
       margin: 0; padding: 0; background: var(--bg); color: var(--text); 
       width: 100%; height: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none;
@@ -27,7 +25,7 @@
     .view.active { display: flex; animation: fade 0.2s ease-out; }
     @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
-    /* ============ หน้า 1: ตั้งค่า (Setup View) ============ */
+    /* ============ หน้า 1: ตั้งค่า ============ */
     .setup-scroll { flex: 1; overflow-y: auto; padding: 20px; padding-bottom: 40px; }
     .setup-container { width: 100%; max-width: 600px; margin: 0 auto; }
     h1 { text-align: center; font-size: 24px; margin-bottom: 20px; }
@@ -52,7 +50,7 @@
     .btn-main { background: var(--success); color: #fff; height: 64px; font-size: 20px; width: 100%; box-shadow: 0 4px 10px rgba(22, 163, 74, 0.3); }
     .btn-test { background: #e0f2fe; color: #0284c7; height: 48px; width: 100%; font-size: 16px; margin-top: 12px; }
 
-    /* ============ หน้า 2: สแกน (Scanner View) ============ */
+    /* ============ หน้า 2: สแกนเนอร์แนวตั้ง ============ */
     .scan-header {
       background: var(--card); display: flex; justify-content: space-between; align-items: center;
       padding: 12px 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); z-index: 10; flex-shrink: 0;
@@ -60,16 +58,23 @@
     .btn-save { background: var(--danger); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 16px; }
     .btn-back { background: #e2e8f0; color: var(--text); padding: 10px 14px; border-radius: 8px; font-size: 16px; }
 
-    /* พื้นที่กล้อง (ยืดหยุ่น) */
+    /* ปรับแต่งพื้นที่กล้องให้สวยงามบนมือถือแนวตั้ง */
     .camera-wrapper { 
-      flex: 1; background: #000; position: relative; 
-      display: flex; flex-direction: column; justify-content: center; align-items: center;
-      overflow: hidden;
+      flex: 1; background: #0f172a; /* พื้นหลังสีเข้ม */
+      position: relative; display: flex; flex-direction: column; 
+      justify-content: center; align-items: center;
+      overflow: hidden; padding: 20px;
     }
     
-    #reader { width: 100%; max-width: 600px; display: flex; justify-content: center; }
+    /* บีบขนาดหน้ากล้องให้เป็นทรงคล้ายแอปธนาคาร/Line */
+    #reader { 
+      width: 100%; max-width: 320px; /* จำกัดความกว้างไม่ให้ล้น */
+      border-radius: 16px; overflow: hidden;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      background: #000;
+    }
 
-    /* ป้ายสถานะลอยทับกล้อง */
+    /* ป้ายสถานะ */
     .status-overlay {
       position: absolute; top: 16px; left: 16px; right: 16px; border-radius: 12px;
       padding: 16px; text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,0.3); transition: 0.2s; z-index: 20;
@@ -98,7 +103,7 @@
     .side-buttons { display: flex; flex-direction: column; gap: 8px; width: 85px; }
     .btn-mini { background: #fff; color: var(--text); height: 32px; font-size: 13px; border-radius: 8px; border: 1px solid #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
 
-    /* ซ่อนกล่องรับค่า (ให้ Bluetooth Scanner พิมพ์ลงมาเงียบๆ) */
+    /* ซ่อนกล่องรับค่าและระงับแป้นพิมพ์เด้ง */
     #hiddenInput { position: absolute; top: -1000px; opacity: 0; z-index: -1; }
   </style>
 </head>
@@ -136,7 +141,7 @@
     </div>
   </div>
 
-  <!-- ================= หน้า 2: สแกนเนอร์ ================= -->
+  <!-- ================= หน้า 2: สแกนเนอร์แนวตั้ง ================= -->
   <div id="view-scan" class="view">
     
     <!-- แถบด้านบน -->
@@ -146,7 +151,7 @@
       <button class="btn-save" onclick="finishAndExport()">💾 บันทึกไฟล์</button>
     </div>
 
-    <!-- พื้นที่กล้อง -->
+    <!-- พื้นที่กล้อง (จัดให้จัตุรัสและอยู่กลางจอ) -->
     <div class="camera-wrapper">
       <div id="statusOverlay" class="status-overlay status-wait">
         <div class="row-info" id="statusRowInfo">รอสแกนแถวที่ --</div>
@@ -165,8 +170,8 @@
       </div>
     </div>
 
-    <!-- กล่องรับค่าจากเครื่องยิงบาร์โค้ด USB/Bluetooth -->
-    <input type="text" id="hiddenInput" autocomplete="off">
+    <!-- inputmode="none" ป้องกันแป้นพิมพ์มือถือเด้งขึ้นมากวนจอ -->
+    <input type="text" id="hiddenInput" autocomplete="off" inputmode="none">
   </div>
 
   <!-- ================= โค้ด JavaScript ================= -->
@@ -184,10 +189,8 @@
     let isCameraRunning = false;
     let isRowLocked = false; 
 
-    // ระบบเสียง
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
-    // ---- 1. จัดการไฟล์ Excel (รองรับมือถือ 100%) ----
     document.getElementById('excelFile').addEventListener('change', function(e) {
       const file = e.target.files[0];
       if (!file) return;
@@ -216,7 +219,6 @@
       reader.readAsArrayBuffer(file);
     });
 
-    // ไฟล์ทดสอบ
     function createTestFile() {
       if (typeof XLSX === 'undefined') return alert("❌ ไม่มีอินเทอร์เน็ต โหลดระบบไม่สำเร็จ");
       const ws_data = [
@@ -235,14 +237,12 @@
       document.getElementById('btnStartSetup').disabled = false;
     }
 
-    // แปลงตัวเลขเป็นชื่อคอลัมน์ A, B, C
     function getColLetter(index) {
       let letter = '', temp = index;
       while (temp >= 0) { letter = String.fromCharCode((temp % 26) + 65) + letter; temp = Math.floor(temp / 26) - 1; }
       return letter;
     }
 
-    // อ่านหัวคอลัมน์ (แก้บั๊ก Dropdown ไม่ขึ้นบนมือถือ)
     function loadHeaders() {
       const sheetName = document.getElementById('sheetSelect').value;
       excelData = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: "" });
@@ -252,7 +252,6 @@
       
       headers = excelData[headerRowIndex];
       
-      // สร้าง String HTML ให้เสร็จก่อน แล้วใส่เข้า DOM ทีเดียว (มือถือจะไม่บั๊ก)
       let optionsStr = "";
       for (let i = 0; i < headers.length; i++) {
         let colName = headers[i] || 'ไม่มีชื่อ';
@@ -262,24 +261,19 @@
       document.getElementById('targetColSelect').innerHTML = optionsStr;
       document.getElementById('refColSelect').innerHTML = optionsStr;
       
-      // เดาคอลัมน์อ้างอิง
       if (headers.length > 1) document.getElementById('refColSelect').value = 1;
 
-      // หาแถวว่าง
       let firstEmpty = excelData.findIndex((row, idx) => idx > headerRowIndex && (!row[0] && row[0] !== 0));
       document.getElementById('startRowInput').value = (firstEmpty > -1 ? firstEmpty : headerRowIndex + 1) + 1;
     }
 
-    // ---- 2. สลับไปหน้าสแกน ----
     function goToScanView() {
-      // ปลดล็อกระบบเสียง (Audio API ต้องปลดล็อกผ่านการกดปุ่มของผู้ใช้)
       if (audioCtx.state === 'suspended') audioCtx.resume();
 
       targetColIndex = parseInt(document.getElementById('targetColSelect').value);
       refColIndex = parseInt(document.getElementById('refColSelect').value);
       currentRowIndex = parseInt(document.getElementById('startRowInput').value) - 1;
 
-      // เติม Array ป้องกัน Error หาแถวไม่เจอ
       while (excelData.length <= currentRowIndex) {
         excelData.push(new Array(headers.length).fill(""));
       }
@@ -287,7 +281,6 @@
       document.getElementById('view-setup').classList.remove('active');
       document.getElementById('view-scan').classList.add('active');
       
-      // ดีเลย์เปิดกล้องให้ UI โหลดเสร็จก่อน ป้องกันกล้องสัดส่วนเพี้ยน
       setTimeout(startCamera, 300);
       updateUI();
     }
@@ -300,7 +293,6 @@
       document.getElementById('view-setup').classList.add('active');
     }
 
-    // ---- 3. ควบคุม UI ขณะสแกน ----
     function updateUI() {
       let refData = excelData[currentRowIndex] ? (excelData[currentRowIndex][refColIndex] || "ไม่มีข้อมูลอ้างอิง") : "-";
       let existingTarget = excelData[currentRowIndex] ? excelData[currentRowIndex][targetColIndex] : "";
@@ -316,7 +308,6 @@
       refDisp.textContent = refData;
 
       if (existingTarget) {
-        // เมื่อสแกนติด
         isRowLocked = true;
         overlay.className = 'status-overlay status-success';
         rowInfo.textContent = '✅ สแกนเรียบร้อยแล้ว';
@@ -329,7 +320,6 @@
         
         if (isCameraRunning && html5QrCode) html5QrCode.pause();
       } else {
-        // รอรับสแกน
         isRowLocked = false;
         overlay.className = 'status-overlay status-wait';
         rowInfo.textContent = `กำลังรอสแกนรหัส (แถว ${currentRowIndex + 1})`;
@@ -342,25 +332,25 @@
         if (isCameraRunning && html5QrCode) html5QrCode.resume();
       }
       
-      // ดึงเคอร์เซอร์กลับไปที่กล่องรับค่าเสมอ เพื่อให้ยิงปืนบาร์โค้ดได้ต่อเนื่อง
       setTimeout(() => document.getElementById('hiddenInput').focus(), 100);
     }
 
-    // เปิดกล้องและคำนวณสัดส่วนอัตโนมัติ
     async function startCamera() {
       if (isCameraRunning) return;
       html5QrCode = new Html5Qrcode("reader");
       
-      // คำนวณขนาดกรอบโฟกัสให้เหมาะกับความกว้างจอมือถือ
       let screenWidth = window.innerWidth;
-      let boxWidth = screenWidth < 400 ? 220 : 260;
+      // ลดขนาดกรอบโฟกัสให้อ่านง่ายบนจอแนวตั้ง
+      let boxWidth = screenWidth < 350 ? 200 : 220;
 
       try {
         await html5QrCode.start(
           { facingMode: "environment" },
           { 
             fps: 15, 
-            qrbox: { width: boxWidth, height: 160 } 
+            qrbox: { width: boxWidth, height: 140 },
+            // บังคับสัดส่วนวิดีโอให้เป็นจัตุรัส (1.0) หรือ 4:3 จะได้ไม่ยืดยาวเต้มจอเกินไปบนมือถือแนวตั้ง
+            aspectRatio: 1.0 
           },
           onScanSuccess, () => {}
         );
@@ -378,7 +368,6 @@
       updateUI();
     }
 
-    // เสียงแจ้งเตือน
     function playSuccessBeep() {
       if (audioCtx.state === 'suspended') audioCtx.resume();
       const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
@@ -388,7 +377,6 @@
       osc.start(); osc.stop(audioCtx.currentTime + 0.1);
     }
 
-    // ---- 4. การกดปุ่ม และ ดักจับคีย์บอร์ด ----
     function goToNextRow() {
       if (!isRowLocked) return; 
       currentRowIndex++;
@@ -408,7 +396,6 @@
       if (code && code.trim() !== "") onScanSuccess(code.trim());
     }
 
-    // ดักรับค่าปืนยิงบาร์โค้ด และปุ่ม Spacebar
     document.addEventListener('keydown', function(e) {
       if (!document.getElementById('view-scan').classList.contains('active')) return;
       
@@ -434,7 +421,6 @@
       }
     });
 
-    // ---- 5. บันทึกและดาวน์โหลดไฟล์ ----
     function finishAndExport() {
       if (!confirm("💾 ยืนยันการบันทึกข้อมูลและโหลดไฟล์ Excel ลงเครื่อง?")) return;
       
