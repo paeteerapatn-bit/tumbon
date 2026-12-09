@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <!-- ล็อกการซูมหน้าจอ เพื่อให้แอปทำงานเหมือน Native App บนมือถือ -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Scan to Excel - 6 Steps Wizard</title>
+  <title>Scan to Excel - 6 Steps (Mobile Pro)</title>
   
   <!-- โหลดไลบรารีที่จำเป็นผ่าน CDN -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -17,7 +17,7 @@
       --text: #0f172a;
       --card: #ffffff;
       
-      /* สีปุ่มตามที่กำหนด */
+      /* สีปุ่มแยกหน้าที่ชัดเจน คอนทราสต์สูง */
       --btn-start: #15803d; /* สีเขียวเข้ม */
       --btn-next: #1d4ed8;  /* สีน้ำเงิน */
       --btn-rescan: #ea580c; /* สีส้ม */
@@ -59,16 +59,17 @@
     .bg-rescan { background-color: var(--btn-rescan); color: white; }
     .bg-finish { background-color: var(--btn-finish); color: white; }
     .bg-back { background-color: var(--btn-back); color: white; }
+    .bg-test { background-color: #0ea5e9; color: white; }
 
     /* กล่องอัปโหลดไฟล์ */
     .file-upload-box {
-      border: 3px dashed #cbd5e1; border-radius: 16px; padding: 40px 20px; text-align: center;
+      border: 3px dashed #cbd5e1; border-radius: 16px; padding: 30px 20px; text-align: center;
       background: var(--card); margin-bottom: 20px;
     }
     .file-upload-box input[type="file"] { font-size: 18px; width: 100%; margin-top: 20px; }
 
     /* ฟอร์มและ Dropdown */
-    .form-group { margin-bottom: 20px; background: var(--card); padding: 16px; border-radius: 12px; }
+    .form-group { margin-bottom: 20px; background: var(--card); padding: 16px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
     label { display: block; font-size: 18px; font-weight: bold; margin-bottom: 8px; color: var(--text); }
     select, input[type="number"], input[type="text"] {
       width: 100%; height: 56px; font-size: 20px; border-radius: 8px; border: 2px solid #cbd5e1;
@@ -83,7 +84,7 @@
     .status-wait { background-color: var(--status-wait); color: var(--status-wait-text); border: 2px solid #eab308; }
     .status-success { background-color: var(--status-success); color: var(--status-success-text); border: 2px solid #16a34a; transform: scale(1.02); }
     .barcode-result { font-size: 32px; font-weight: 900; display: block; margin-top: 8px; word-break: break-all; }
-    .ref-data { font-size: 26px; color: #1e3a8a; display: block; margin-top: 8px; border-top: 1px dashed rgba(0,0,0,0.1); padding-top: 8px; }
+    .ref-data { font-size: 24px; color: #1e3a8a; display: block; margin-top: 8px; border-top: 1px dashed rgba(0,0,0,0.1); padding-top: 8px; }
 
     /* ตัวสแกนกล้อง */
     #reader { width: 100%; border-radius: 16px; overflow: hidden; margin-bottom: 16px; background: #000; }
@@ -104,10 +105,17 @@
   <!-- ================= ขั้นตอนที่ 1: แทรกไฟล์ Excel ================= -->
   <div id="step1" class="step-container active">
     <h2>1. เลือกไฟล์ Excel ของคุณ</h2>
+    
     <div class="file-upload-box">
       <div style="font-size: 48px; margin-bottom: 10px;">📄</div>
-      <p style="font-size: 20px; font-weight: bold;">รองรับไฟล์ .xlsx และ .xls</p>
+      <p style="font-size: 20px; font-weight: bold; margin-top: 0;">รองรับไฟล์ .xlsx และ .xls</p>
       <input type="file" id="excelFile" accept=".xlsx, .xls" />
+    </div>
+
+    <!-- ปุ่มสร้างไฟล์ทดสอบ (เพื่อเช็กระบบ) -->
+    <div style="text-align: center; margin-top: 30px;">
+      <p style="color: var(--muted); margin-bottom: 8px;">ไม่มีไฟล์ หรืออยากทดสอบระบบ?</p>
+      <button class="btn-large bg-test" onclick="createTestFile()">🧪 สร้างไฟล์ทดสอบจำลอง</button>
     </div>
   </div>
 
@@ -121,12 +129,12 @@
     </div>
 
     <div class="form-group">
-      <label>1. คอลัมน์เป้าหมาย (ที่จะเติม Barcode ลงไป):</label>
+      <label>1. คอลัมน์เป้าหมาย (เติม Barcode ลงไป):</label>
       <select id="targetColSelect"></select>
     </div>
 
     <div class="form-group">
-      <label>2. คอลัมน์อ้างอิง (ไว้โชว์ชื่อสินค้า/รายการตอนสแกน):</label>
+      <label>2. คอลัมน์อ้างอิง (โชว์ชื่อสินค้าตอนสแกน):</label>
       <select id="refColSelect"></select>
     </div>
 
@@ -143,118 +151,192 @@
   <!-- ================= ขั้นตอนที่ 3-6: หน้าจอการสแกน (Wizard หลัก) ================= -->
   <div id="step3" class="step-container">
     
-    <!-- ป้ายสถานะขนาดใหญ่ (ครอบคลุมขั้นตอนที่ 4) -->
+    <!-- ป้ายสถานะขนาดใหญ่ -->
     <div id="statusBanner" class="status-banner status-wait">
       <span id="statusText">เตรียมพร้อมสแกน...</span>
       <span id="refDataDisplay" class="ref-data">-</span>
       <span id="barcodeDisplay" class="barcode-result" style="display:none;"></span>
     </div>
 
-    <!-- กล้องสแกน (ขั้นตอนที่ 3) -->
+    <!-- กล้องสแกน -->
     <div id="reader"></div>
 
     <!-- ปุ่มควบคุมการสแกน -->
-    <button id="btnStartScan" class="btn-giant bg-start" onclick="startCamera()">📷 กดเริ่มสแกน (เปิดกล้อง)</button>
+    <button id="btnStartScan" class="btn-giant bg-start" onclick="startCamera()">📷 เปิดกล้องสแกน</button>
     
     <div class="manual-input-box">
       <input type="text" id="manualInput" placeholder="หรือยิงบาร์โค้ด / พิมพ์ที่นี่..." autocomplete="off" />
       <button class="bg-next" style="width: 100px; font-size: 20px; border-radius: 8px;" onclick="handleManualInput()">ตกลง</button>
     </div>
 
-    <!-- ปุ่มสำหรับแก้ไข (ขั้นตอนที่ 5 ย่อย) -->
+    <!-- ปุ่มสำหรับแก้ไข -->
     <div style="display: flex; gap: 8px;">
       <button class="btn-large bg-back" style="flex: 1;" onclick="goBackOneRow()">⬅️ ย้อน 1 แถว</button>
       <button id="btnRescan" class="btn-large bg-rescan" style="flex: 1;" onclick="clearCurrentRow()" disabled>🔄 สแกนใหม่</button>
     </div>
     
-    <!-- ปุ่มเสร็จสิ้น (ขั้นตอนที่ 6) -->
+    <!-- ปุ่มเสร็จสิ้น -->
     <button class="btn-large bg-finish" style="margin-top: 16px;" onclick="finishAndExport()">📥 เสร็จสิ้น & โหลดไฟล์ Excel</button>
 
   </div>
 
-  <!-- แถบเมนูด้านล่างสุด (ขั้นตอนที่ 5 ถัดไป) จะแสดงเฉพาะตอนอยู่หน้าสแกน -->
+  <!-- แถบเมนูด้านล่างสุด จะแสดงเฉพาะตอนอยู่หน้าสแกน -->
   <div id="bottomActionBar" class="bottom-bar" style="display: none;">
     <button id="btnNextRow" class="btn-giant bg-next" onclick="goToNextRow()" disabled>ถัดไป ➔ (กด Spacebar ได้)</button>
   </div>
 
   <!-- ================= โค้ด JavaScript ควบคุมการทำงาน ================= -->
   <script>
-    // ตัวแปรสถานะ
+    // ตัวแปรระบบ
     let workbook = null;
     let originalFileName = "";
-    let excelData = []; // เก็บข้อมูลแบบ Array of Arrays (2D) เพื่อคงตำแหน่งแถวเป๊ะๆ
+    let excelData = []; 
     let headers = [];
     
-    let currentRowIndex = 1; // 0-based index ของ excelData (1 = แถวที่ 2 ใน Excel)
+    let currentRowIndex = 1; 
     let targetColIndex = 0;
     let refColIndex = 0;
     
     let html5QrCode = null;
     let isCameraRunning = false;
-    let isRowLocked = false; // กันสแกนซ้ำในแถวเดิม
+    let isRowLocked = false; 
 
-    // Audio Context สำหรับเสียงบี๊บ
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
-    // ================= ขั้นตอนที่ 1: โหลดไฟล์ Excel =================
+    // ================= ขั้นตอนที่ 1: โหลดไฟล์ Excel (ป้องกัน Error) =================
     document.getElementById('excelFile').addEventListener('change', function(e) {
       const file = e.target.files[0];
       if (!file) return;
       
       originalFileName = file.name.replace(/\.[^/.]+$/, "") + "_updated.xlsx";
-      
       const reader = new FileReader();
+      
       reader.onload = function(event) {
-        const data = new Uint8Array(event.target.result);
-        workbook = XLSX.read(data, { type: 'array' });
-        
-        // เอาชื่อชีตใส่ Dropdown
-        const sheetSelect = document.getElementById('sheetSelect');
-        sheetSelect.innerHTML = '';
-        workbook.SheetNames.forEach(name => {
-          sheetSelect.innerHTML += `<option value="${name}">${name}</option>`;
-        });
-        
-        loadHeaders();
-        switchView('step2');
+        try {
+          const data = new Uint8Array(event.target.result);
+          
+          if (data.length === 0) {
+            alert("❌ ไฟล์นี้ไม่มีข้อมูล (0 Byte) หากเลือกจาก iCloud/Google Drive ให้ลองโหลดไฟล์เซฟลงเครื่องก่อนครับ");
+            return;
+          }
+          if (typeof XLSX === 'undefined') {
+            alert("❌ ไม่สามารถโหลดตัวอ่าน Excel ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วรีเฟรชหน้าเว็บ");
+            return;
+          }
+
+          workbook = XLSX.read(data, { type: 'array' });
+          const sheetSelect = document.getElementById('sheetSelect');
+          sheetSelect.innerHTML = '';
+          workbook.SheetNames.forEach(name => {
+            sheetSelect.innerHTML += `<option value="${name}">${name}</option>`;
+          });
+          
+          loadHeaders();
+          switchView('step2');
+        } catch (error) {
+          alert("❌ เกิดข้อผิดพลาดในการอ่านไฟล์: " + error.message);
+        }
       };
+      
+      reader.onerror = function() {
+        alert("❌ เบราว์เซอร์ไม่สามารถเข้าถึงไฟล์นี้ได้ กรุณาลองเลือกไฟล์ใหม่");
+      };
+      
       reader.readAsArrayBuffer(file);
     });
 
-    // ================= ขั้นตอนที่ 2: ตั้งค่าคอลัมน์ =================
-    function loadHeaders() {
-      const sheetName = document.getElementById('sheetSelect').value;
-      const worksheet = workbook.Sheets[sheetName];
-      // แปลงเป็น Array 2 มิติ (แถว x คอลัมน์) โหมด header: 1
-      excelData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
-      
-      if (excelData.length === 0) return alert("ไม่พบข้อมูลในชีตนี้");
-      
-      headers = excelData[0]; // แถวแรกคือหัวคอลัมน์
-      
-      const tSelect = document.getElementById('targetColSelect');
-      const rSelect = document.getElementById('refColSelect');
-      tSelect.innerHTML = ''; rSelect.innerHTML = '';
-      
-      headers.forEach((h, i) => {
-        const optionText = `คอลัมน์ ${String.fromCharCode(65 + i)}: ${h || 'ไม่มีชื่อ'}`;
-        tSelect.innerHTML += `<option value="${i}">${optionText}</option>`;
-        rSelect.innerHTML += `<option value="${i}">${optionText}</option>`;
-      });
-
-      // เดาคอลัมน์อ้างอิง (ถ้ามีชื่อสินค้า)
-      if(headers.length > 1) rSelect.value = 1;
-
-      // หาแถวว่างแรกในคอลัมน์เป้าหมาย
-      let firstEmpty = 1;
-      for (let r = 1; r < excelData.length; r++) {
-        if (excelData[r] === undefined) excelData[r] = []; // เติมแถวว่างกรณี array แหว่ง
-        if (!excelData[r][0] && excelData[r][0] !== 0) { // ถ้าช่องแรกๆ ว่าง
-           firstEmpty = r;
-           break;
-        }
+    // ================= ฟังก์ชันสร้างไฟล์ทดสอบ (เช็กระบบ) =================
+    function createTestFile() {
+      if (typeof XLSX === 'undefined') {
+        alert("❌ เบราว์เซอร์ของคุณยังไม่ได้โหลดไลบรารี SheetJS (กรุณาเช็กอินเทอร์เน็ต)");
+        return;
       }
-      document.getElementById('startRowInput').value = firstEmpty + 1; // +1 ให้ตรงกับเลขแถว Excel
+      
+      const ws_data = [
+        ["", "", ""], // แถวหลอกๆ ให้เหมือนไฟล์ที่ไม่ได้จัดระเบียบ
+        ["รหัสบาร์โค้ด", "ชื่อสินค้า", "ราคา"],
+        ["", "น้ำดื่ม 600ml", 10],
+        ["", "ขนมปังแผ่น", 25],
+        ["", "นมกล่องรสจืด", 12]
+      ];
+      
+      const ws = XLSX.utils.aoa_to_sheet(ws_data);
+      workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, ws, "Sheet1");
+      originalFileName = "Test_File_Updated.xlsx";
+      
+      const sheetSelect = document.getElementById('sheetSelect');
+      sheetSelect.innerHTML = `<option value="Sheet1">Sheet1</option>`;
+      
+      loadHeaders();
+      switchView('step2');
+      alert("✅ โหลดไฟล์ทดสอบสำเร็จ! ลองกดปุ่ม 'ไปหน้าสแกน' ได้เลยครับ");
+    }
+
+    // ================= ขั้นตอนที่ 2: ตั้งค่าคอลัมน์ (แก้บั๊ก Dropdown มือถือ) =================
+    function getColLetter(colIndex) {
+      let letter = '';
+      let temp = colIndex;
+      while (temp >= 0) {
+        letter = String.fromCharCode((temp % 26) + 65) + letter;
+        temp = Math.floor(temp / 26) - 1;
+      }
+      return letter;
+    }
+
+    function loadHeaders() {
+      try {
+        const sheetName = document.getElementById('sheetSelect').value;
+        const worksheet = workbook.Sheets[sheetName];
+        excelData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+        
+        if (!excelData || excelData.length === 0) {
+          alert("❌ ไม่พบข้อมูลใดๆ ในชีตนี้");
+          return;
+        }
+        
+        // ค้นหาแถวแรกสุดที่มีข้อมูล
+        let headerRowIndex = 0;
+        for(let i=0; i<excelData.length; i++) {
+           if(excelData[i] && excelData[i].length > 0 && excelData[i].some(cell => cell !== "")) {
+               headerRowIndex = i;
+               break;
+           }
+        }
+        
+        headers = excelData[headerRowIndex];
+        
+        // สร้าง HTML Option ทีเดียวแล้วค่อยใส่ Dropdown (ป้องกันบั๊กบนมือถือ)
+        let optionsHTML = '';
+        headers.forEach((h, i) => {
+          const colLetter = getColLetter(i);
+          const colName = h || 'ไม่มีชื่อ';
+          optionsHTML += `<option value="${i}">คอลัมน์ ${colLetter}: ${colName}</option>`;
+        });
+        
+        const tSelect = document.getElementById('targetColSelect');
+        const rSelect = document.getElementById('refColSelect');
+        
+        tSelect.innerHTML = optionsHTML;
+        rSelect.innerHTML = optionsHTML;
+
+        // เดาคอลัมน์อ้างอิง
+        if(headers.length > 1) rSelect.value = 1;
+
+        // หาแถวว่างแรกที่ต้องเริ่มสแกน
+        let firstEmpty = headerRowIndex + 1;
+        for (let r = headerRowIndex + 1; r < excelData.length; r++) {
+          if (excelData[r] === undefined) excelData[r] = []; 
+          if (!excelData[r][0] && excelData[r][0] !== 0) {
+             firstEmpty = r;
+             break;
+          }
+        }
+        document.getElementById('startRowInput').value = firstEmpty + 1;
+        
+      } catch (err) {
+        alert("❌ เกิดข้อผิดพลาดในการดึงหัวคอลัมน์: " + err.message);
+      }
     }
 
     function goToStep3() {
@@ -262,7 +344,6 @@
       refColIndex = parseInt(document.getElementById('refColSelect').value);
       currentRowIndex = parseInt(document.getElementById('startRowInput').value) - 1;
 
-      // ถ้าผู้ใช้กรอกแถวเกินข้อมูลที่มี ให้สร้างแถวเปล่าเผื่อไว้
       while (excelData.length <= currentRowIndex) {
         excelData.push(new Array(headers.length).fill(""));
       }
@@ -274,7 +355,6 @@
 
     // ================= การจัดการ UI หน้าสแกน =================
     function updateUIForCurrentRow() {
-      // ดึงข้อมูลอ้างอิง
       let refData = excelData[currentRowIndex][refColIndex] || "ไม่มีข้อมูลอ้างอิง";
       let existingTarget = excelData[currentRowIndex][targetColIndex];
 
@@ -288,7 +368,6 @@
       refDisp.textContent = `แถวที่ ${currentRowIndex + 1}: ${refData}`;
 
       if (existingTarget) {
-        // แถวนี้โดนสแกนไปแล้ว (Lock)
         isRowLocked = true;
         banner.className = 'status-banner status-success';
         text.textContent = 'เรียบร้อย!';
@@ -297,11 +376,8 @@
         btnNext.disabled = false;
         btnRescan.disabled = false;
         
-        // ถ้ากล้องเปิดอยู่ ให้หยุดชั่วคราว
         if(isCameraRunning && html5QrCode) html5QrCode.pause();
-
       } else {
-        // แถวนี้ยังว่าง (รอสแกน)
         isRowLocked = false;
         banner.className = 'status-banner status-wait';
         text.textContent = `กำลังรอสแกนแถวที่ ${currentRowIndex + 1}...`;
@@ -309,31 +385,27 @@
         btnNext.disabled = true;
         btnRescan.disabled = true;
 
-        // ให้กล้องทำงานต่อ
         if(isCameraRunning && html5QrCode) html5QrCode.resume();
       }
-      
-      // ดึง Focus ไปที่กล่องรับค่าเสมอ เพื่อให้พร้อมรับเครื่องยิงบาร์โค้ด
       document.getElementById('manualInput').focus();
     }
 
     // ================= ขั้นตอนที่ 3-4: การอ่าน Barcode =================
     async function startCamera() {
       if (isCameraRunning) return;
-      
       html5QrCode = new Html5Qrcode("reader");
       try {
         await html5QrCode.start(
-          { facingMode: "environment" }, // เปิดกล้องหลัง
+          { facingMode: "environment" },
           { fps: 15, qrbox: { width: 250, height: 150 } },
           onScanSuccess,
-          (errorMessage) => { /* ละเว้น error ยิบย่อยระหว่างสแกนไม่ติด */ }
+          (errorMessage) => { }
         );
         isCameraRunning = true;
         document.getElementById('btnStartScan').style.display = 'none';
         updateUIForCurrentRow();
       } catch (err) {
-        alert("ไม่สามารถเปิดกล้องได้ กรุณาตรวจสอบสิทธิ์การเข้าถึงกล้อง (ต้องเปิดผ่าน https หรือ localhost)");
+        alert("ไม่สามารถเปิดกล้องได้ กรุณาตรวจสอบสิทธิ์การเข้าถึงกล้อง (เปิดผ่าน https หรือ localhost)");
       }
     }
 
@@ -342,22 +414,15 @@
       const val = input.value.trim();
       if (val) {
         onScanSuccess(val);
-        input.value = ""; // ล้างค่า
+        input.value = "";
       }
     }
 
-    // เมื่ออ่านค่าได้สำเร็จ
     function onScanSuccess(decodedText) {
-      if (isRowLocked) return; // ล็อกแถวไว้ ห้ามเขียนซ้ำจนกว่าจะกดถัดไป
-      
-      // บันทึกค่าลง Memory (คงรูปแบบ Text String)
+      if (isRowLocked) return; 
       excelData[currentRowIndex][targetColIndex] = String(decodedText);
-      
-      // แจ้งเตือน: เสียง + สั่น
       playSuccessBeep();
       if (navigator.vibrate) navigator.vibrate([200]);
-
-      // อัปเดต UI ทันที
       updateUIForCurrentRow();
     }
 
@@ -367,16 +432,14 @@
       const gain = audioCtx.createGain();
       osc.connect(gain); gain.connect(audioCtx.destination);
       osc.type = 'square';
-      osc.frequency.setValueAtTime(1046.5, audioCtx.currentTime); // โน้ต C6
+      osc.frequency.setValueAtTime(1046.5, audioCtx.currentTime); 
       gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
       osc.start();
       osc.stop(audioCtx.currentTime + 0.1);
     }
 
-    // ดักจับ Enter จากเครื่องยิงบาร์โค้ด และ Spacebar จากคีย์บอร์ด
     document.addEventListener('keydown', function(e) {
       if (e.key === 'Enter') {
-        // ถ้าโฟกัสอยู่ที่ input ให้รับค่า ถ้าไม่ได้โฟกัสและปุ่มถัดไปกดได้ ให้กดถัดไป
         if (document.activeElement.id === 'manualInput') {
            handleManualInput();
         } else if (!document.getElementById('btnNextRow').disabled) {
@@ -393,19 +456,16 @@
 
     // ================= ขั้นตอนที่ 5: เลื่อนแถว และแก้ไข =================
     function goToNextRow() {
-      if (!isRowLocked) return; // ต้องสแกนให้เสร็จก่อน
+      if (!isRowLocked) return; 
       currentRowIndex++;
-      
-      // สร้างแถวเปล่าเผื่อไว้ถ้าถึงปลายข้อมูล
       if (excelData.length <= currentRowIndex) {
         excelData.push(new Array(headers.length).fill(""));
       }
-      
       updateUIForCurrentRow();
     }
 
     function goBackOneRow() {
-      if (currentRowIndex > 1) { // ห้ามขึ้นไปเกินแถว 2 (ใต้ Header)
+      if (currentRowIndex > 1) { 
         currentRowIndex--;
         updateUIForCurrentRow();
       }
@@ -422,7 +482,6 @@
     function finishAndExport() {
       if(!confirm("ยืนยันการเสร็จสิ้นและส่งออกไฟล์ Excel?")) return;
       
-      // ปิดกล้อง
       if (isCameraRunning && html5QrCode) {
         html5QrCode.stop().then(() => {
           html5QrCode.clear();
@@ -430,20 +489,15 @@
         }).catch(err => console.log(err));
       }
 
-      // นำ Array 2D กลับไปเขียนทับ Sheet เดิม
       const sheetName = document.getElementById('sheetSelect').value;
       const newWorksheet = XLSX.utils.aoa_to_sheet(excelData);
       workbook.Sheets[sheetName] = newWorksheet;
-      
-      // สั่งดาวน์โหลด
       XLSX.writeFile(workbook, originalFileName);
       
-      // รีเซ็ตแอป
       alert("ดาวน์โหลดไฟล์เรียบร้อยแล้ว!");
       resetToStep1();
     }
 
-    // ================= ฟังก์ชันควบคุมหน้าจอ (View Manager) =================
     function switchView(viewId) {
       document.querySelectorAll('.step-container').forEach(el => el.classList.remove('active'));
       document.getElementById(viewId).classList.add('active');
