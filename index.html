@@ -50,7 +50,7 @@
     .btn-main { background: var(--success); color: #fff; height: 64px; font-size: 20px; width: 100%; box-shadow: 0 4px 10px rgba(22, 163, 74, 0.3); }
     .btn-test { background: #e0f2fe; color: #0284c7; height: 48px; width: 100%; font-size: 16px; margin-top: 12px; }
 
-    /* ============ หน้า 2: สแกนเนอร์แนวตั้ง ============ */
+    /* ============ หน้า 2: สแกนเนอร์ ============ */
     .scan-header {
       background: var(--card); display: flex; justify-content: space-between; align-items: center;
       padding: 12px 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); z-index: 10; flex-shrink: 0;
@@ -58,21 +58,32 @@
     .btn-save { background: var(--danger); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 16px; }
     .btn-back { background: #e2e8f0; color: var(--text); padding: 10px 14px; border-radius: 8px; font-size: 16px; }
 
-    /* ปรับแต่งพื้นที่กล้องให้สวยงามบนมือถือแนวตั้ง */
+    /* ---------------------------------------------------- */
+    /* แก้ไขส่วนนี้: ล็อกกล้องให้จัดกลางแบบเหล็กไหล ไม่เพี้ยน 100% */
     .camera-wrapper { 
-      flex: 1; background: #0f172a; /* พื้นหลังสีเข้ม */
-      position: relative; display: flex; flex-direction: column; 
-      justify-content: center; align-items: center;
-      overflow: hidden; padding: 20px;
+      flex: 1; background: #0f172a; position: relative; overflow: hidden;
     }
     
-    /* บีบขนาดหน้ากล้องให้เป็นทรงคล้ายแอปธนาคาร/Line */
     #reader { 
-      width: 100%; max-width: 320px; /* จำกัดความกว้างไม่ให้ล้น */
-      border-radius: 16px; overflow: hidden;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      position: absolute;
+      top: 55%; /* ดันลงมานิดนึงเพื่อหลบป้ายสถานะด้านบน */
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 90%; 
+      max-width: 320px;
+      border-radius: 16px; 
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
       background: #000;
     }
+
+    /* บังคับวิดีโอข้างในให้เต็มกล่องเสมอ */
+    #reader video {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover !important;
+    }
+    /* ---------------------------------------------------- */
 
     /* ป้ายสถานะ */
     .status-overlay {
@@ -103,7 +114,7 @@
     .side-buttons { display: flex; flex-direction: column; gap: 8px; width: 85px; }
     .btn-mini { background: #fff; color: var(--text); height: 32px; font-size: 13px; border-radius: 8px; border: 1px solid #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
 
-    /* ซ่อนกล่องรับค่าและระงับแป้นพิมพ์เด้ง */
+    /* ซ่อนกล่องรับค่าและกันแป้นพิมพ์เด้ง */
     #hiddenInput { position: absolute; top: -1000px; opacity: 0; z-index: -1; }
   </style>
 </head>
@@ -151,7 +162,7 @@
       <button class="btn-save" onclick="finishAndExport()">💾 บันทึกไฟล์</button>
     </div>
 
-    <!-- พื้นที่กล้อง (จัดให้จัตุรัสและอยู่กลางจอ) -->
+    <!-- พื้นที่กล้อง (จัดให้จัตุรัสและอยู่กลางจอแบบสมบูรณ์) -->
     <div class="camera-wrapper">
       <div id="statusOverlay" class="status-overlay status-wait">
         <div class="row-info" id="statusRowInfo">รอสแกนแถวที่ --</div>
@@ -170,7 +181,6 @@
       </div>
     </div>
 
-    <!-- inputmode="none" ป้องกันแป้นพิมพ์มือถือเด้งขึ้นมากวนจอ -->
     <input type="text" id="hiddenInput" autocomplete="off" inputmode="none">
   </div>
 
@@ -340,7 +350,6 @@
       html5QrCode = new Html5Qrcode("reader");
       
       let screenWidth = window.innerWidth;
-      // ลดขนาดกรอบโฟกัสให้อ่านง่ายบนจอแนวตั้ง
       let boxWidth = screenWidth < 350 ? 200 : 220;
 
       try {
@@ -348,15 +357,14 @@
           { facingMode: "environment" },
           { 
             fps: 15, 
-            qrbox: { width: boxWidth, height: 140 },
-            // บังคับสัดส่วนวิดีโอให้เป็นจัตุรัส (1.0) หรือ 4:3 จะได้ไม่ยืดยาวเต้มจอเกินไปบนมือถือแนวตั้ง
-            aspectRatio: 1.0 
+            qrbox: { width: boxWidth, height: boxWidth }, /* ปรับกรอบโฟกัสให้เป็นจัตุรัส */
+            aspectRatio: 1.0 /* บังคับสัดส่วนวิดีโอ 1:1 */
           },
           onScanSuccess, () => {}
         );
         isCameraRunning = true;
       } catch (err) { 
-        alert("⚠️ กล้องไม่ทำงาน โปรดตรวจสอบสิทธิ์การเข้าถึงกล้อง (คุณยังสามารถใช้ปืนยิงบาร์โค้ดได้)"); 
+        alert("⚠️ กล้องไม่ทำงาน โปรดตรวจสอบสิทธิ์การเข้าถึงกล้อง"); 
       }
     }
 
