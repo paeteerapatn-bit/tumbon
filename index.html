@@ -3,104 +3,156 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Scan2Excel & EMS Builder</title>
+  <title>Scan2Excel & EMS Builder Pro</title>
   
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
   <style>
     :root {
-      --primary: #2563eb; --success: #16a34a; --danger: #dc2626; --warning: #d97706;
-      --bg: #f8fafc; --text: #0f172a; --card: #ffffff;
+      --primary: #4f46e5;      /* Indigo 600 */
+      --primary-dark: #4338ca; /* Indigo 700 */
+      --primary-light: #e0e7ff;/* Indigo 100 */
+      --success: #10b981;      /* Emerald 500 */
+      --success-dark: #059669; /* Emerald 600 */
+      --danger: #ef4444;       /* Red 500 */
+      --bg: #f8fafc;           /* Slate 50 */
+      --text-main: #0f172a;    /* Slate 900 */
+      --text-muted: #64748b;   /* Slate 500 */
+      --card: #ffffff;
+      --border: #e2e8f0;       /* Slate 200 */
+      --radius: 20px;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);
     }
     
-    * { box-sizing: border-box; font-family: system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+    * { box-sizing: border-box; font-family: 'Prompt', sans-serif; -webkit-tap-highlight-color: transparent; }
     
     html, body { 
-      margin: 0; padding: 0; background: var(--bg); color: var(--text); 
+      margin: 0; padding: 0; background: var(--bg); color: var(--text-main); 
       width: 100%; height: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none;
     }
 
     .view { display: none; width: 100%; height: 100%; flex-direction: column; }
-    .view.active { display: flex; animation: fade 0.2s ease-out; }
-    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+    .view.active { display: flex; animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
 
-    .scroll-area { flex: 1; overflow-y: auto; padding: 20px; padding-bottom: 40px; }
+    .scroll-area { flex: 1; overflow-y: auto; padding: 24px 20px 40px; }
     .container { width: 100%; max-width: 600px; margin: 0 auto; }
-    h1, h2 { text-align: center; margin-bottom: 16px; color: var(--text); }
-    h1 { font-size: 24px; } h2 { font-size: 20px; }
+    
+    h1 { font-size: 26px; font-weight: 700; text-align: center; margin-bottom: 24px; color: var(--primary-dark); letter-spacing: -0.5px; }
+    h2 { font-size: 18px; font-weight: 600; margin-bottom: 12px; color: var(--text-main); display: flex; align-items: center; gap: 8px; }
     
     .file-box {
-      border: 3px dashed #cbd5e1; border-radius: 16px; padding: 30px 20px; text-align: center;
-      background: var(--card); margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+      border: 2px dashed #cbd5e1; border-radius: var(--radius); padding: 36px 20px; text-align: center;
+      background: var(--card); margin-bottom: 24px; box-shadow: var(--shadow-sm); transition: all 0.2s;
     }
-    .file-box input { width: 100%; margin-top: 16px; font-size: 16px; }
+    .file-box:active { background: #f1f5f9; border-color: var(--primary); }
+    .file-icon { font-size: 48px; margin-bottom: 12px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1)); }
+    .file-box input { width: 100%; margin-top: 16px; font-size: 14px; color: var(--text-muted); }
+    .file-box input::file-selector-button {
+      background: var(--primary-light); color: var(--primary-dark); border: none; padding: 10px 18px;
+      border-radius: 12px; cursor: pointer; font-family: 'Prompt'; font-weight: 600; margin-right: 12px; transition: 0.2s;
+    }
     
-    .config-card { background: var(--card); padding: 16px; border-radius: 16px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
-    .config-card label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 15px; }
+    .config-card { background: var(--card); padding: 24px; border-radius: var(--radius); margin-bottom: 24px; box-shadow: var(--shadow-lg); border: 1px solid rgba(255,255,255,0.8); }
+    .config-card label { display: block; font-weight: 500; margin-bottom: 8px; font-size: 14px; color: var(--text-muted); }
     .config-card select, .config-card input {
-      width: 100%; height: 50px; border-radius: 10px; border: 1px solid #cbd5e1;
-      font-size: 16px; padding: 0 12px; margin-bottom: 12px; background: #fff;
+      width: 100%; height: 52px; border-radius: 14px; border: 1.5px solid var(--border);
+      font-size: 15px; padding: 0 16px; margin-bottom: 16px; background: #f8fafc;
+      transition: all 0.2s; font-family: 'Prompt'; color: var(--text-main); outline: none;
+      appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 16px center;
     }
+    .config-card input { background-image: none; }
+    .config-card select:focus, .config-card input:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1); }
 
-    button { border: none; border-radius: 12px; font-weight: bold; cursor: pointer; transition: transform 0.1s; }
+    button { border: none; border-radius: 16px; font-weight: 600; cursor: pointer; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); display: flex; align-items: center; justify-content: center; gap: 8px; font-family: 'Prompt'; }
     button:active { transform: scale(0.96); }
-    button:disabled { opacity: 0.4; pointer-events: none; }
+    button:disabled { opacity: 0.5; pointer-events: none; filter: grayscale(100%); }
     
-    .btn-main { background: var(--success); color: #fff; height: 64px; font-size: 18px; width: 100%; box-shadow: 0 4px 10px rgba(22, 163, 74, 0.3); margin-bottom: 12px; }
-    .btn-secondary { background: var(--primary); color: #fff; height: 64px; font-size: 18px; width: 100%; box-shadow: 0 4px 10px rgba(37, 99, 235, 0.3); margin-bottom: 12px; }
-    .btn-test { background: #e0f2fe; color: #0284c7; height: 48px; width: 100%; font-size: 16px; margin-top: 4px; }
+    .btn-main { background: linear-gradient(135deg, var(--success), var(--success-dark)); color: #fff; height: 64px; font-size: 18px; width: 100%; box-shadow: 0 8px 16px -4px rgba(16, 185, 129, 0.4); margin-bottom: 16px; }
+    .btn-primary { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #fff; height: 64px; font-size: 18px; width: 100%; box-shadow: 0 8px 16px -4px rgba(79, 70, 229, 0.4); margin-bottom: 16px; }
+    .btn-secondary { background: var(--card); border: 2px solid var(--border); color: var(--text-main); height: 56px; width: 100%; font-size: 16px; margin-bottom: 12px; box-shadow: var(--shadow-sm); }
 
-    /* Scanner View */
+    /* Scanner View Modernization */
     .scan-header {
-      background: var(--card); display: flex; justify-content: space-between; align-items: center;
-      padding: 12px 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); z-index: 10; flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 20px; box-shadow: 0 1px 0 rgba(0,0,0,0.05); z-index: 30; flex-shrink: 0;
     }
-    .btn-back { background: #e2e8f0; color: var(--text); padding: 10px 14px; border-radius: 8px; font-size: 16px; }
-    
-    .camera-wrapper { flex: 1; background: #0f172a; position: relative; overflow: hidden; }
-    #reader { 
+    .btn-icon { background: #f1f5f9; color: var(--text-main); padding: 10px 14px; border-radius: 12px; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+    .btn-next-step { background: var(--primary); color: white; padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 500; box-shadow: 0 4px 10px rgba(79, 70, 229, 0.3); display: inline-flex; align-items: center; gap: 6px; }
+
+    .camera-wrapper { flex: 1; background: #000; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+    #reader { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+    #reader video { width: 100% !important; height: 100% !important; object-fit: cover !important; opacity: 0.85; }
+
+    /* Decorative Viewfinder Overlay */
+    .viewfinder {
       position: absolute; top: 55%; left: 50%; transform: translate(-50%, -50%);
-      width: 90%; max-width: 320px; border-radius: 16px; overflow: hidden;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.5); background: #000;
+      width: 260px; height: 260px; pointer-events: none; z-index: 10;
+      box-shadow: 0 0 0 2000px rgba(0, 0, 0, 0.5); border-radius: 24px;
     }
-    #reader video { width: 100% !important; height: 100% !important; object-fit: cover !important; }
+    .viewfinder::before, .viewfinder::after, .viewfinder span::before, .viewfinder span::after {
+      content: ''; position: absolute; width: 40px; height: 40px; border-color: var(--primary); border-style: solid;
+    }
+    .viewfinder::before { top: -2px; left: -2px; border-width: 5px 0 0 5px; border-top-left-radius: 24px; }
+    .viewfinder::after { top: -2px; right: -2px; border-width: 5px 5px 0 0; border-top-right-radius: 24px; }
+    .viewfinder span { display: block; width: 100%; height: 100%; }
+    .viewfinder span::before { bottom: -2px; left: -2px; border-width: 0 0 5px 5px; border-bottom-left-radius: 24px; }
+    .viewfinder span::after { bottom: -2px; right: -2px; border-width: 0 5px 5px 0; border-bottom-right-radius: 24px; }
+    .scan-line {
+      position: absolute; top: 0; left: 10%; width: 80%; height: 2px;
+      background: var(--primary); box-shadow: 0 0 10px 2px rgba(79, 70, 229, 0.5);
+      animation: scan 2s cubic-bezier(0.4, 0, 0.2, 1) infinite; border-radius: 50%;
+    }
+    @keyframes scan { 0% { top: 5%; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { top: 95%; opacity: 0; } }
 
     .status-overlay {
-      position: absolute; top: 16px; left: 16px; right: 16px; border-radius: 12px;
-      padding: 16px; text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,0.3); transition: 0.2s; z-index: 20;
+      position: absolute; top: 20px; left: 20px; right: 20px; border-radius: 24px;
+      padding: 20px; text-align: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); z-index: 20;
+      background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.15);
     }
-    .status-wait { background: rgba(255, 255, 255, 0.95); border: 3px solid #eab308; }
-    .status-success { background: var(--success); color: white; border: 3px solid #fff; transform: scale(1.02); }
-    .row-info { font-size: 15px; opacity: 0.9; font-weight: bold; }
-    .item-name { font-size: 22px; font-weight: 800; margin: 4px 0; color: #1e40af; }
+    .status-wait { border: 2px solid rgba(245, 158, 11, 0.5); }
+    .status-success { background: linear-gradient(135deg, var(--success), var(--success-dark)); color: white; border: none; transform: translateY(5px); box-shadow: 0 15px 30px rgba(16, 185, 129, 0.3); }
+    
+    .row-info { font-size: 13px; opacity: 0.8; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; display: inline-block; background: rgba(0,0,0,0.05); padding: 4px 10px; border-radius: 20px; }
+    .status-success .row-info { background: rgba(255,255,255,0.2); }
+    .item-name { font-size: 22px; font-weight: 700; margin: 6px 0; color: var(--primary-dark); line-height: 1.3; }
     .status-success .item-name { color: #fff; }
-    .scan-result { font-size: 30px; font-weight: 900; word-break: break-all; margin-top: 8px; }
+    .scan-result { font-size: 30px; font-weight: 800; word-break: break-all; margin-top: 8px; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
 
     .bottom-controls { 
-      background: var(--bg); padding: 16px; display: flex; gap: 12px; align-items: center; 
-      flex-shrink: 0; box-shadow: 0 -4px 12px rgba(0,0,0,0.05); padding-bottom: calc(16px + env(safe-area-inset-bottom));
+      background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      padding: 20px; display: flex; gap: 14px; align-items: center; 
+      flex-shrink: 0; box-shadow: 0 -4px 20px rgba(0,0,0,0.05); padding-bottom: calc(20px + env(safe-area-inset-bottom));
+      z-index: 30; border-top: 1px solid rgba(255,255,255,0.5);
     }
-    .btn-next { flex: 1; background: var(--primary); color: #fff; height: 72px; font-size: 24px; border-radius: 16px; }
-    .btn-next.pulse { animation: pulseGreen 1.5s infinite; background: var(--success); }
+    .btn-next { flex: 1; background: var(--primary); color: #fff; height: 72px; font-size: 22px; border-radius: 20px; }
+    .btn-next.pulse { animation: pulseGreen 2s infinite; background: var(--success); box-shadow: 0 8px 20px rgba(16, 185, 129, 0.3); }
     @keyframes pulseGreen { 
-      0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.6); } 
-      70% { box-shadow: 0 0 0 15px rgba(22, 163, 74, 0); } 
-      100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); } 
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5); } 
+      70% { box-shadow: 0 0 0 20px rgba(16, 185, 129, 0); } 
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); } 
     }
-    .side-buttons { display: flex; flex-direction: column; gap: 8px; width: 85px; }
-    .btn-mini { background: #fff; color: var(--text); height: 32px; font-size: 13px; border-radius: 8px; border: 1px solid #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    
+    .side-buttons { display: flex; flex-direction: column; gap: 10px; width: 95px; }
+    .btn-mini { background: #f1f5f9; color: var(--text-main); height: 31px; font-size: 13px; border-radius: 10px; font-weight: 500; border: 1px solid var(--border); box-shadow: var(--shadow-sm); }
+
     #hiddenInput { position: absolute; top: -1000px; opacity: 0; z-index: -1; }
     
     .overlay-loader {
       display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-      background: rgba(0,0,0,0.7); z-index: 100; flex-direction: column; 
-      justify-content: center; align-items: center; color: white;
+      background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      z-index: 100; flex-direction: column; justify-content: center; align-items: center; color: white;
     }
     .spinner {
-      border: 6px solid #f3f3f3; border-top: 6px solid #3498db;
-      border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; margin-bottom: 20px;
+      border: 4px solid rgba(255,255,255,0.1); border-top: 4px solid var(--primary-light);
+      border-radius: 50%; width: 64px; height: 64px; animation: spin 1s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite; margin-bottom: 24px;
     }
     @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
   </style>
@@ -111,17 +163,17 @@
   <div id="view-setup" class="view active">
     <div class="scroll-area">
       <div class="container">
-        <h1>📦 สแกน & จัดชุด EMS (A4)</h1>
+        <h1>📦 EMS Builder <span style="color:var(--primary); font-weight:300;">Pro</span></h1>
         
         <div class="file-box">
-          <div style="font-size: 48px; margin-bottom: 8px;">📁</div>
-          <b style="font-size: 18px;">อัปโหลดไฟล์รายชื่อ (4 คอลัมน์)</b><br/>
-          <span style="font-size: 13px; color: #64748b;">(อัปโหลดแค่ไฟล์เดียว แม่แบบ A4 ฝังอยู่ในระบบแล้ว)</span>
+          <div class="file-icon">📁</div>
+          <b style="font-size: 18px; color:var(--primary-dark);">อัปโหลดไฟล์รายชื่อ (4 คอลัมน์)</b><br/>
+          <span style="font-size: 14px; color: var(--text-muted); display:block; margin-top:8px;">(อัปโหลดแค่ไฟล์เดียว แม่แบบ A4 ฝังอยู่ในระบบแล้ว)</span>
           <input type="file" id="excelFile" accept=".xlsx, .xls" />
         </div>
 
         <div id="configArea" class="config-card" style="display: none;">
-          <h2>ตั้งค่าการสแกน (เครื่องมือ 1)</h2>
+          <h2><span style="font-size:22px;">⚙️</span> ตั้งค่าการสแกน (เครื่องมือ 1)</h2>
           <label>ชีตที่ต้องการใช้งาน:</label>
           <select id="sheetSelect" onchange="loadHeaders()"></select>
 
@@ -135,7 +187,10 @@
           <input type="number" id="startRowInput" value="2" min="1" />
         </div>
 
-        <button id="btnStartSetup" class="btn-main" onclick="goToScanView()" disabled>▶ เข้าสู่โหมดสแกน</button>
+        <button id="btnStartSetup" class="btn-primary" onclick="goToScanView()" disabled>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><line x1="7" y1="12" x2="17" y2="12"></line></svg>
+          เข้าสู่โหมดสแกน
+        </button>
       </div>
     </div>
   </div>
@@ -143,17 +198,24 @@
   <!-- ================= View 2: Scanner ================= -->
   <div id="view-scan" class="view">
     <div class="scan-header">
-      <button class="btn-back" onclick="goBackToSetup()">⬅️ กลับ</button>
-      <div style="font-weight:bold; color:var(--primary); font-size: 16px;" id="headerRowStatus">แถวที่ --</div>
-      <button class="btn-back" onclick="goToExportView()" style="background:var(--success); color:white; border:none;">ดำเนินการต่อ ➔</button>
+      <button class="btn-icon" onclick="goBackToSetup()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg> กลับ
+      </button>
+      <div style="font-weight:600; color:var(--text-main); font-size: 16px; background:var(--bg); padding:6px 16px; border-radius:20px; box-shadow:var(--shadow-sm);" id="headerRowStatus">แถวที่ --</div>
+      <button class="btn-next-step" onclick="goToExportView()">
+        ถัดไป <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </button>
     </div>
 
     <div class="camera-wrapper">
+      <div class="viewfinder"><span><div class="scan-line"></div></span></div>
+      
       <div id="statusOverlay" class="status-overlay status-wait">
         <div class="row-info" id="statusRowInfo">รอสแกนแถวที่ --</div>
         <div class="item-name" id="refDataDisplay">กำลังโหลด...</div>
         <div class="scan-result" id="barcodeDisplay" style="display:none;"></div>
       </div>
+      
       <div id="reader"></div>
     </div>
 
@@ -169,37 +231,45 @@
 
   <!-- ================= View 3: Export & Tool 2 ================= -->
   <div id="view-export" class="view">
-    <div class="scan-header">
-      <button class="btn-back" onclick="goBackToScan()">⬅️ กลับไปสแกน</button>
-      <div style="font-weight:bold; color:var(--primary); font-size: 16px;">ตัวเลือกส่งออก</div>
-      <div style="width: 70px;"></div>
+    <div class="scan-header" style="background:var(--card);">
+      <button class="btn-icon" onclick="goBackToScan()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg> สแกนต่อ
+      </button>
+      <div style="font-weight:700; color:var(--primary-dark); font-size: 18px;">ตัวเลือกส่งออก</div>
+      <div style="width: 80px;"></div>
     </div>
     <div class="scroll-area">
       <div class="container">
         
         <div class="config-card">
-          <h2>1. ส่งออกไฟล์สแกน (เครื่องมือ 1)</h2>
-          <p style="font-size:14px; color:#475569; margin-top:0;">ดาวน์โหลดไฟล์ข้อมูลดิบที่คุณเพิ่งสแกนเสร็จ</p>
-          <button class="btn-secondary" onclick="exportRawFile()" style="height: 50px;">💾 โหลดไฟล์สแกน (.xlsx)</button>
+          <h2><span style="font-size:22px;">1️⃣</span> ส่งออกไฟล์สแกน (เครื่องมือ 1)</h2>
+          <p style="font-size:14px; color:var(--text-muted); margin-top:0; margin-bottom:16px;">ดาวน์โหลดไฟล์ข้อมูลดิบที่คุณเพิ่งสแกนเสร็จ</p>
+          <button class="btn-secondary" onclick="exportRawFile()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            โหลดไฟล์สแกน (.xlsx)
+          </button>
         </div>
 
-        <div class="config-card" style="margin-top:20px;">
-          <h2>2. จัดชุดส่ง EMS A4 (เครื่องมือ 2)</h2>
-          <p style="font-size:14px; color:#475569; margin-top:0;">ระบบจะนำข้อมูลที่สแกนไปหยอดใส่แบบฟอร์ม A4 (20 รายการ/หน้า) โดยอัตโนมัติ</p>
+        <div class="config-card">
+          <h2><span style="font-size:22px;">2️⃣</span> จัดชุดส่ง EMS A4 (เครื่องมือ 2)</h2>
+          <p style="font-size:14px; color:var(--text-muted); margin-top:0; margin-bottom:20px;">ระบบจะนำข้อมูลที่สแกนไปหยอดใส่แบบฟอร์ม A4 (20 รายการ/หน้า) โดยเว้นวรรครหัส 5 หลักหลังให้อัตโนมัติ</p>
           
-          <label>จับคู่คอลัมน์: ผู้รับ (คอลัมน์ B)</label>
+          <label>ผู้รับ (คอลัมน์ B)</label>
           <select id="mapName"><option value="-1">-- ไม่ระบุ --</option></select>
           
-          <label>จับคู่คอลัมน์: จังหวัด (คอลัมน์ C)</label>
+          <label>จังหวัด (คอลัมน์ C)</label>
           <select id="mapProv"><option value="-1">-- ไม่ระบุ --</option></select>
           
-          <label>จับคู่คอลัมน์: รหัส EMS (คอลัมน์ F)</label>
+          <label>รหัส EMS 1 (คอลัมน์ F)</label>
           <select id="mapEms"><option value="-1">-- ไม่ระบุ --</option></select>
           
-          <label>จับคู่คอลัมน์: ชื่อหนังสือ (คอลัมน์ K)</label>
+          <label>เลขหนังสือ (คอลัมน์ K)</label>
           <select id="mapNote"><option value="-1">-- ไม่ระบุ --</option></select>
 
-          <button class="btn-main" onclick="processA4Export()" style="margin-top:16px;">🖨️ สร้างไฟล์จัดชุด (A4)</button>
+          <button class="btn-main" onclick="processA4Export()" style="margin-top:8px;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+            สร้างไฟล์จัดชุด (A4)
+          </button>
         </div>
       </div>
     </div>
@@ -208,7 +278,7 @@
   <!-- Loader -->
   <div id="loader" class="overlay-loader">
     <div class="spinner"></div>
-    <h3 id="loaderText">กำลังประมวลผล...</h3>
+    <h3 id="loaderText" style="font-weight:400; letter-spacing:0.5px;">กำลังประมวลผล...</h3>
   </div>
 
   <script>
@@ -249,6 +319,9 @@
           loadHeaders();
           document.getElementById('configArea').style.display = 'block';
           document.getElementById('btnStartSetup').disabled = false;
+          
+          // Scroll down smoothly
+          setTimeout(() => document.getElementById('configArea').scrollIntoView({behavior: "smooth"}), 100);
         } catch (error) { alert("❌ อ่านไฟล์ผิดพลาด: " + error.message); }
       };
       reader.readAsArrayBuffer(file);
@@ -278,8 +351,8 @@
       document.getElementById('targetColSelect').innerHTML = optionsStr;
       document.getElementById('refColSelect').innerHTML = optionsStr;
       
-      if (headers.length > 1) document.getElementById('refColSelect').value = 0; // Default Ref
-      if (headers.length > 2) document.getElementById('targetColSelect').value = headers.length - 1; // Default Target = last
+      if (headers.length > 1) document.getElementById('refColSelect').value = 0;
+      if (headers.length > 2) document.getElementById('targetColSelect').value = headers.length - 1; 
 
       let firstEmpty = excelData.findIndex((row, idx) => idx > headerRowIndex && (!row[0] && row[0] !== 0));
       document.getElementById('startRowInput').value = (firstEmpty > -1 ? firstEmpty : headerRowIndex + 1) + 1;
@@ -347,11 +420,11 @@
     async function startCamera() {
       if (isCameraRunning) return;
       html5QrCode = new Html5Qrcode("reader");
-      let boxWidth = window.innerWidth < 350 ? 200 : 220;
+      // Use full viewport for camera processing, UI overlay handles decoration
       try {
         await html5QrCode.start(
           { facingMode: "environment" },
-          { fps: 15, qrbox: { width: boxWidth, height: boxWidth }, aspectRatio: 1.0 },
+          { fps: 15, qrbox: { width: 250, height: 250 }, aspectRatio: 1.0 },
           onScanSuccess, () => {}
         );
         isCameraRunning = true;
@@ -404,19 +477,17 @@
       document.getElementById('view-scan').classList.remove('active');
       document.getElementById('view-export').classList.add('active');
       
-      // Load column mappings
       let optStr = `<option value="-1">-- ไม่ระบุ --</option>`;
       for(let i=0; i<headers.length; i++) {
          optStr += `<option value="${i}">คอลัมน์ ${getColLetter(i)}: ${headers[i] || 'ว่าง'}</option>`;
       }
       ['mapName', 'mapProv', 'mapEms', 'mapNote'].forEach(id => document.getElementById(id).innerHTML = optStr);
       
-      // Auto-detect based on headers or defaults
       let findCol = (keywords) => headers.findIndex(h => keywords.some(k => (h||"").toString().includes(k)));
       
       let nameCol = findCol(['เรียน', 'ชื่อ', 'ผู้รับ']);
       let provCol = findCol(['จังหวัด']);
-      let noteCol = findCol(['หนังสือ', 'หมายเหตุ']);
+      let noteCol = findCol(['หนังสือ', 'เลขหนังสือ', 'หมายเหตุ']);
       
       if(nameCol >= 0) document.getElementById('mapName').value = nameCol; else document.getElementById('mapName').value = refColIndex;
       if(provCol >= 0) document.getElementById('mapProv').value = provCol;
@@ -485,17 +556,26 @@
       }
     }
 
+    function formatEMS(ems) {
+      if(!ems) return "";
+      let s = String(ems).trim();
+      let digits = s.replace(/\D/g, '');
+      if (digits.length >= 5) {
+         let last5 = digits.slice(-5);
+         return last5.slice(0, 4) + ' ' + last5.slice(4);
+      }
+      return s; 
+    }
+
     async function processA4Export() {
       showLoader("กำลังจัดเตรียมแบบฟอร์ม...");
       
       try {
-        // Get mapped indices
         const mapName = parseInt(document.getElementById('mapName').value);
         const mapProv = parseInt(document.getElementById('mapProv').value);
         const mapEms = parseInt(document.getElementById('mapEms').value);
         const mapNote = parseInt(document.getElementById('mapNote').value);
 
-        // Filter valid data rows (skip header, stop if fully empty)
         let headerRowIndex = excelData.findIndex(row => row && row.some(cell => cell !== ""));
         let records = [];
         
@@ -507,14 +587,13 @@
           let prov = mapProv >= 0 ? (r[mapProv] || "") : "";
           let note = mapNote >= 0 ? (r[mapNote] || "") : "";
           
-          if(String(name).trim() === "" && String(ems).trim() === "") continue; // Skip totally blank
+          if(String(name).trim() === "" && String(ems).trim() === "") continue; 
           
-          records.push({ Name: String(name), Prov: String(prov), Ems: String(ems), Note: String(note) });
+          records.push({ Name: String(name), Prov: String(prov), Ems: formatEMS(String(ems)), Note: String(note) });
         }
 
         if(records.length === 0) throw new Error("ไม่พบข้อมูลที่จะจัดชุด");
 
-        // Load embedded zip
         const templateBuffer = base64ToArrayBuffer(TEMPLATE_B64);
         const zip = await JSZip.loadAsync(templateBuffer);
         
